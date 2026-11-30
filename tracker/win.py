@@ -98,3 +98,31 @@ def key_down(key):
     key = key.upper()
     vk = VK.get(key) or (ord(key) if len(key) == 1 and key.isalnum() else None)
     return bool(vk and user32.GetAsyncKeyState(vk) & 0x8000)
+
+
+BINDABLE = [chr(c) for c in range(ord("A"), ord("Z") + 1)] + [str(d) for d in range(10)] + list(VK)
+
+
+def first_bindable_down():
+    """Name of a bindable key (letter, digit, F1-F12) that is held right now, or None."""
+    return next((k for k in BINDABLE if key_down(k)), None)
+
+
+def escape_down():
+    return bool(user32.GetAsyncKeyState(0x1B) & 0x8000)
+
+
+def single_instance(name):
+    """False when another copy already holds the named mutex."""
+    ctypes.windll.kernel32.CreateMutexW(None, False, name)
+    return ctypes.windll.kernel32.GetLastError() != 183  # ERROR_ALREADY_EXISTS
+
+
+def mouse_down():
+    return bool((user32.GetAsyncKeyState(0x01) | user32.GetAsyncKeyState(0x02)) & 0x8000)
+
+
+def cursor_pos():
+    pt = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(pt))
+    return pt.x, pt.y

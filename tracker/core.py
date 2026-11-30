@@ -116,7 +116,7 @@ class Tracker:
             else:
                 creds = load_creds()
                 if not creds:
-                    self.on_update(self.collection, [], "Not linked: run Link.cmd")
+                    self.on_update(self.collection, [], "Not linked: right-click → Link Epic account")
                     return
                 with epic.Session(creds) as sess:
                     inventory = epic.read_inventory(sess.eos, sess.account_id, [module])
@@ -148,7 +148,7 @@ class Tracker:
         except epic.EpicError as e:
             msg = str(e)
             if "device_auth" in e.code or e.code.endswith("invalid_grant") or "account_not_found" in e.code:
-                msg = "Sign-in rejected (device auth removed?): run Link.cmd"
+                msg = "Sign-in rejected (device auth removed?): right-click → Link Epic account"
             self.on_update(self.collection, [], msg)
         except Exception as e:  # network down etc.
             self.on_update(self.collection, [], f"{type(e).__name__}: {e}")

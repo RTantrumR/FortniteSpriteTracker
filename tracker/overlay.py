@@ -32,6 +32,7 @@ def _mix(a, b, t):
 
 FONT_NUM = ("Bahnschrift Condensed", 14, "bold")
 FONT_TITLE = ("Bahnschrift SemiBold Condensed", 16, "bold italic")
+MENU_HOVER = "#262a36"
 HOLO_BG, HOLO_FG = "#cdc3ff", "#14161c"  # the game's pale holographic effect bar, dark text
 ICONS = Path(__file__).parent / "data" / "icons"
 ICON_PX = 30
@@ -52,6 +53,11 @@ class Overlay:
         self._icons = {}
         self.hotkey = str(self.tracker.state.get("hotkey") or HOTKEY).upper()
         self._key_down = False
+        self._pinned = False    # panel opened from the tray: keep it on top without the game in front
+        self._rebinding = None  # None | "release" (wait for keys up) | "listen"
+        self.tray = None
+        self._menu = None
+        self._menu_armed = False
         self._build_strip()
 
     # ---------- strip ----------
@@ -74,18 +80,12 @@ class Overlay:
             w.pack(side="left", padx=(0, 9))
         self.lbl_alert = tk.Label(r, text="", fg=BG, bg=WARN, font=FONT_H, anchor="w", padx=10)
         self.lbl_changes = tk.Label(r, text="", fg=GOLD, bg=BG, font=FONT_S, anchor="w", justify="left", padx=10)
-        self.menu = tk.Menu(r, tearoff=0)
-        self.menu.add_command(label=f"Show / hide collection ({self.hotkey})", command=self.toggle_panel)
-        self.menu.add_command(label="Refresh now", command=lambda: self.tracker.sync_async("manual"))
-        self.menu.add_separator()
-        self.menu.add_command(label="Unlink Epic account…", command=self._unlink)
-        self.menu.add_command(label="Quit", command=self.quit)
         for w in [r, top, self.lbl_changes, self.lbl_alert, self.lbl_title, self.lbl_count,
                   self.lbl_mast, self.lbl_dust, self.lbl_sync, self.lbl_key]:
             w.bind("<ButtonPress-1>", self._press)
             w.bind("<B1-Motion>", self._motion)
             w.bind("<ButtonRelease-1>", self._release)
-            w.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
+            w.bind("<Button-3>", lambda e: self.show_menu(e.x_root, e.y_root))
         self._show_last_changes()
         r.update_idletasks()
         win.make_overlay_window(win.toplevel_hwnd(r))  # before showing, so it never grabs focus
@@ -157,6 +157,8 @@ class Overlay:
         if self.panel:
             self.panel.destroy()
             self.panel = None
+            self._pinned = False
+            self._topmost = None
             return
         self.panel = tk.Toplevel(self.root, bg=PANEL_BG)
         self.panel.overrideredirect(True)
@@ -213,12 +215,6 @@ class Overlay:
                 tk.Frame(col_f, bg=MISSING, height=1).pack(fill="x", pady=4)
             for s in missing:
                 self._sprite_row(col_f, s, self._row_text(s), MISSING, dim=True)
-        legend = tk.Frame(body, bg=PANEL_BG)
-        legend.grid(row=2, column=0, columnspan=len(order), sticky="w", pady=(8, 0))
-        for name in [r for r in RARITY_COLORS if any(s.rarity == r and s.variant == "Normal" for s in visible)]:
-            tk.Frame(legend, bg=RARITY_COLORS[name], width=4, height=12).pack(side="left", padx=(0, 4))
-            tk.Label(legend, text=name, fg=DIM, bg=PANEL_BG, font=FONT_S).pack(side="left", padx=(0, 12))
-        tk.Label(legend, text="♛ mastered   ·   greyed out = missing", fg=DIM, bg=PANEL_BG, font=FONT_S).pack(side="left")
         self._bind_close(body)
         self._place_panel()
 
@@ -280,10 +276,16 @@ class Overlay:
             hw.append(win.toplevel_hwnd(self.panel))
         return hw
 
+    def _zorder_now(self):
+        self._topmost = None
+        for h in self._ours():
+            win.set_topmost(h, True)
+        self._topmost = True
+
     def _zorder_tick(self):
         ours = self._ours()
         fg = win.foreground()
-        want = win.is_game_window(fg) or fg in ours
+        want = win.is_game_window(fg) or fg in ours or bool(self._pinned and self.panel) or bool(self._rebinding)
         if want != self._topmost:
             for h in ours:
                 win.set_topmost(h, want)
@@ -292,11 +294,158 @@ class Overlay:
 
     def _key_tick(self):
         """Panel key: only looked at while Fortnite is in front, and never taken away from the game."""
+        if self._rebinding:
+            self._rebind_tick()
+            self.root.after(40, self._key_tick)
+            return
         down = win.game_in_front() and win.key_down(self.hotkey)
         if down and not self._key_down:
             self.toggle_panel()
         self._key_down = down
         self.root.after(40, self._key_tick)
+
+    # ---------- rebinding ----------
+    def start_rebind(self):
+        self._rebinding = "release"
+        self._zorder_now()  # show the prompt even when started from the tray
+        self.lbl_key.config(text="press a key (Esc cancels)", fg=GOLD)
+
+    def _rebind_tick(self):
+        key = win.first_bindable_down()
+        if self._rebinding == "release":  # ignore whatever was held when the menu was clicked
+            if not key and not win.escape_down():
+                self._rebinding = "listen"
+            return
+        if win.escape_down():
+            key = self.hotkey
+        if key:
+            self.hotkey, self._rebinding = key, None
+            self._key_down = True  # the binding press itself must not toggle the panel
+            self.lbl_key.config(text=self.hotkey, fg=MISSING)
+            if not self.tracker.reader:
+                self.tracker.state["hotkey"] = key
+                core.save_state(self.tracker.state)
+
+    # ---------- tray ----------
+    def _menu_items(self):
+        return [("Open collection", self._open_from_tray),
+                (f"Rebind key  ·  {self.hotkey}", self.start_rebind),
+                ("Refresh now", lambda: self.tracker.sync_async("manual")),
+                None,
+                ("Link Epic account", self.link_dialog),
+                ("Unlink Epic account", self._unlink),
+                None,
+                ("Exit", self.quit)]
+
+    def show_menu(self, x, y):
+        """Our own menu window (dark, like the overlay) for the tray icon and the strip."""
+        self.close_menu()
+        m = tk.Toplevel(self.root, bg=MISSING)  # 1 px border colour
+        m.overrideredirect(True)
+        m.attributes("-topmost", True)
+        box = tk.Frame(m, bg=PANEL_BG, padx=4, pady=4)
+        box.pack(padx=1, pady=1)
+        tk.Label(box, text="SPRITE TRACKER", fg=DIM, bg=PANEL_BG, font=FONT_S, anchor="w", padx=10).pack(fill="x")
+        for item in self._menu_items():
+            if item is None:
+                tk.Frame(box, bg=MISSING, height=1).pack(fill="x", padx=6, pady=4)
+                continue
+            text, cmd = item
+            lbl = tk.Label(box, text=text, fg=FG, bg=PANEL_BG, font=FONT, anchor="w", padx=10, pady=4, width=24)
+            lbl.pack(fill="x")
+            lbl.bind("<Enter>", lambda e, w=lbl: w.config(bg=MENU_HOVER))
+            lbl.bind("<Leave>", lambda e, w=lbl: w.config(bg=PANEL_BG))
+            lbl.bind("<ButtonRelease-1>", lambda e, c=cmd: (self.close_menu(), c()))
+        m.bind("<Escape>", lambda e: self.close_menu())
+        m.update_idletasks()
+        sw, sh = win.screen_size()
+        w, h = m.winfo_reqwidth(), m.winfo_reqheight()
+        x = max(0, min(x, sw - 1 - w))
+        y = y - h if y + h > sh - 1 else y  # opens upward from the tray
+        m.geometry(f"+{x}+{max(0, y)}")
+        m.focus_force()
+        self._menu, self._menu_armed = m, False
+        self._menu_tick()
+
+    def _menu_tick(self):
+        """Close the menu on a click anywhere outside it (works whether or not the menu got focus)."""
+        m = self._menu
+        if not m:
+            return
+        pressed = win.mouse_down()
+        if not self._menu_armed:
+            self._menu_armed = not pressed  # wait for the click that opened it to be released
+        elif pressed or win.escape_down():
+            x, y = win.cursor_pos()
+            inside = (m.winfo_rootx() <= x < m.winfo_rootx() + m.winfo_width()
+                      and m.winfo_rooty() <= y < m.winfo_rooty() + m.winfo_height())
+            if not inside or win.escape_down():
+                self.close_menu()
+                return
+        self.root.after(40, self._menu_tick)
+
+    def close_menu(self):
+        if self._menu:
+            self._menu.destroy()
+            self._menu = None
+
+    def _open_from_tray(self):
+        if not self.panel:
+            self._pinned = True
+        self.toggle_panel()
+
+    # ---------- linking ----------
+    def link_dialog(self):
+        import threading
+        import webbrowser
+        from . import epic
+        d = tk.Toplevel(self.root)
+        d.title("Link Epic account")
+        try:
+            d.iconbitmap(str(Path(__file__).parent / "data" / "app.ico"))
+        except tk.TclError:
+            pass
+        d.attributes("-topmost", True)
+        d.resizable(False, False)
+        f = tk.Frame(d, padx=14, pady=12)
+        f.pack()
+        tk.Label(f, justify="left", text="1. Sign in at epicgames.com in your browser.\n"
+                 "2. Open the code page once (every load makes a new code).\n"
+                 "3. Copy the code, or the whole page, and paste it below.").pack(anchor="w")
+        tk.Button(f, text="Open the code page", command=lambda: webbrowser.open(epic.LOGIN_URL)).pack(
+            anchor="w", pady=8)
+        entry = tk.Entry(f, width=60)
+        entry.pack(anchor="w")
+        status = tk.Label(f, text="", fg="#b00020", wraplength=380, justify="left")
+        status.pack(anchor="w", pady=(6, 0))
+
+        def done(result):
+            if isinstance(result, Exception):
+                status.config(text=str(result), fg="#b00020")
+                btn.config(state="normal")
+            else:
+                d.destroy()
+                self.tracker.sync_async("linked")
+
+        def go():
+            code = epic.parse_code(entry.get())
+            if not code:
+                status.config(text="No 32-character code found in what was pasted.")
+                return
+            btn.config(state="disabled")
+            status.config(text="Linking…", fg="#444444")
+
+            def work():
+                try:
+                    r = core.link(code)
+                except Exception as e:
+                    r = e
+                self.q.put(("call", lambda: done(r)))
+            threading.Thread(target=work, daemon=True).start()
+
+        btn = tk.Button(f, text="Link", width=12, command=go)
+        btn.pack(anchor="e", pady=(8, 0))
+        entry.focus_set()
 
     # ---------- plumbing ----------
     def _game_event(self, ev):
@@ -313,6 +462,12 @@ class Overlay:
                     self._render(*msg[1:])
                 elif msg[0] == "toggle":
                     self.toggle_panel()
+                elif msg[0] == "tray_open":
+                    self._open_from_tray()
+                elif msg[0] == "tray_menu":
+                    self.show_menu(msg[1], msg[2])
+                elif msg[0] == "call":
+                    msg[1]()
                 elif msg[0] == "event":
                     if msg[1] in ("extracted", "match_start", "match_end", "lobby"):
                         self.held = []
@@ -329,16 +484,24 @@ class Overlay:
         if messagebox.askyesno("Unlink", "Remove this tracker's device key from your Epic account?"):
             try:
                 core.unlink()
-                self.lbl_sync.config(text="Unlinked: run Link.cmd to link again", fg=WARN)
+                self.lbl_sync.config(text="Unlinked: right-click to link again", fg=WARN)
             except Exception as e:
                 self.lbl_sync.config(text=f"⚠ unlink failed: {e}", fg=WARN)
 
     def quit(self):
+        if self.tray:
+            self.tray.stop()
         self.root.destroy()
 
     def run(self):
         from .logwatch import LogWatcher
         LogWatcher(self._game_event).start()
+        from .tray import Tray
+        self.tray = Tray(Path(__file__).parent / "data" / "app.ico", "Fortnite Sprite Tracker",
+                         lambda: self.q.put(("tray_open",)), lambda x, y: self.q.put(("tray_menu", x, y)))
+        self.tray.start()
+        if not self.tracker.reader and not core.load_creds():
+            self.root.after(300, self.link_dialog)
         self.tracker.sync_async("startup")
         self.root.after(200, self._pump)
         self.root.after(500, self._zorder_tick)

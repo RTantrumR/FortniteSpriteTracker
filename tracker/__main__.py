@@ -47,6 +47,9 @@ def main(argv):
         from .overlay import Overlay
         Overlay(reader=_files_reader(argv[1], argv[2])).run()
     else:
+        from . import win
+        if not win.single_instance("FortniteSpriteTracker.overlay"):
+            return  # already running: its tray icon is the way in
         from .overlay import Overlay
         Overlay().run()
 
