@@ -21,6 +21,7 @@ FONT_S = ("Segoe UI", 9)
 HOTKEY = "T"  # default; override with "hotkey" in state.json (a letter, digit or F1-F12)
 # The game draws sprite names in white heavy condensed italic capitals (Burbank); closest stock font:
 FONT_NAME = ("Bahnschrift SemiBold Condensed", 12)
+RARITY_COLORS = {"Rare": "#2f9bff", "Epic": "#b45cff", "Legendary": "#ff8a2a", "Mythic": "#ffd83a"}
 FONT_NUM = ("Bahnschrift Condensed", 14, "bold")
 FONT_TITLE = ("Bahnschrift SemiBold Condensed", 16, "bold italic")
 HOLO_BG, HOLO_FG = "#cdc3ff", "#14161c"  # the game's pale holographic effect bar, dark text
@@ -204,8 +205,12 @@ class Overlay:
                 tk.Frame(col_f, bg=MISSING, height=1).pack(fill="x", pady=4)
             for s in missing:
                 self._sprite_row(col_f, s, self._row_text(s), MISSING, dim=True)
-        tk.Label(body, text="♛ mastered   ·   greyed out = missing", fg=DIM, bg=PANEL_BG, font=FONT_S).grid(
-            row=2, column=0, columnspan=len(order), sticky="w", pady=(8, 0))
+        legend = tk.Frame(body, bg=PANEL_BG)
+        legend.grid(row=2, column=0, columnspan=len(order), sticky="w", pady=(8, 0))
+        for name in [r for r in RARITY_COLORS if any(s.rarity == r for s in visible)]:
+            tk.Frame(legend, bg=RARITY_COLORS[name], width=4, height=12).pack(side="left", padx=(0, 4))
+            tk.Label(legend, text=name, fg=DIM, bg=PANEL_BG, font=FONT_S).pack(side="left", padx=(0, 12))
+        tk.Label(legend, text="♛ mastered   ·   greyed out = missing", fg=DIM, bg=PANEL_BG, font=FONT_S).pack(side="left")
         self._bind_close(body)
         self._place_panel()
 
@@ -229,6 +234,9 @@ class Overlay:
     def _sprite_row(self, parent, sprite, text, color, dim, crown=False):
         row = tk.Frame(parent, bg=PANEL_BG)
         row.pack(fill="x")
+        # rarity stripe, like the coloured bar on the game's sprite tiles
+        tk.Frame(row, bg=RARITY_COLORS.get(sprite.rarity, PANEL_BG), width=4, height=ICON_PX - 6).pack(
+            side="left", padx=(0, 4))
         img = self._icon(sprite, dim)
         if img:
             tk.Label(row, image=img, bg=PANEL_BG).pack(side="left")

@@ -69,7 +69,10 @@ class ModelTests(unittest.TestCase):
         inv = json.loads((d / "relic_inventory_treasurehunters.json").read_text())["inventory"]
         cat = json.loads((d / "relic_catalog_treasurehunters.json").read_text())
         col = model.build(MOD, cat, inv)
-        self.assertEqual((col.owned, col.total), (23, 57))  # what the in-game book showed
+        self.assertEqual((col.owned, col.total), (23, 57))
+        rar = {s.name: s.rarity for s in col.sprites}
+        self.assertEqual((rar["Re-Pete"], rar["Chester"], rar["Transponder Snail"], rar["Mini Miku"]),
+                         ("Rare", "Epic", "Legendary", "Mythic"))  # what the in-game book showed
         self.assertEqual(col.mastered, 11)  # matches the 11 claimed mastery quests
 
 

@@ -29,6 +29,7 @@ class Sprite:
     mastered: bool = False
     xp: int = 0
     summon_cost: int | None = None
+    rarity: str | None = None  # the family's rarity (Rare/Epic/Legendary/Mythic), same for all its variants
     number: int | None = None  # "#N" in the in-game collection book; None for secret/unknown sprites
 
     @property
@@ -83,6 +84,9 @@ class Collection:
                 for k in keys]
 
 
+# Base (Normal) summon cost -> rarity. Seen in game: Re-Pete/Wayfinder 1,250 = RARE, Chester/Kelper 1,500 = EPIC.
+RARITY_BY_BASE_COST = {1250: "Rare", 1500: "Epic", 1750: "Legendary", 2000: "Mythic"}
+
 BOOK_VARIANTS = ["Normal", "Fortune", "Cursed", "Gold"]
 
 
@@ -121,6 +125,9 @@ def build(module, catalog, inventory_modules):
             summon_cost=((catalog.get(rid) or {}).get("attributes") or {}).get("summonCost"),
             number=book_number(key, variant) if module == DATA["activeModule"] else None,
         ))
+    base_cost = {s.family: s.summon_cost for s in col.sprites if s.variant == "Normal"}
+    for s in col.sprites:
+        s.rarity = RARITY_BY_BASE_COST.get(base_cost.get(s.family))
     return col
 
 
