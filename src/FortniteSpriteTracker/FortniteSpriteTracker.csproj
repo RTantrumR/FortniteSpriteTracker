@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- .NET Framework 4.8 ships with Windows 10/11: the exe runs with nothing installed. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>FortniteSpriteTracker</AssemblyName>
+    <RootNamespace>SpriteTracker</RootNamespace>
+    <ApplicationIcon>..\..\data\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <Version>2.0.0</Version>
+    <Company>TantrumUA</Company>
+    <Product>Fortnite Sprite Tracker</Product>
+    <AssemblyTitle>Fortnite Sprite Tracker</AssemblyTitle>
+    <Description>Fortnite Sprite Tracker</Description>
+    <Copyright>Copyright © 2026 TantrumUA</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Security" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\data\sprites.json" LogicalName="sprites.json" />
+    <EmbeddedResource Include="..\..\data\app.ico" LogicalName="app.ico" />
+    <EmbeddedResource Include="..\..\data\icons\*.png" LogicalName="icons/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
