@@ -7,6 +7,7 @@ Rules:
 import queue
 import tkinter as tk
 from datetime import datetime
+from pathlib import Path
 
 from . import core, win
 
@@ -18,6 +19,8 @@ FONT_B = ("Segoe UI Semibold", 11)
 FONT_H = ("Segoe UI Semibold", 10)
 FONT_S = ("Segoe UI", 9)
 HOTKEY = "F9"
+ICONS = Path(__file__).parent / "data" / "icons"
+ICON_PX = 30
 
 
 class Overlay:
@@ -32,6 +35,7 @@ class Overlay:
         self.panel = None
         self._topmost = None
         self._drag = None
+        self._icons = {}
         self._build_strip()
 
     # ---------- strip ----------
@@ -175,20 +179,47 @@ class Overlay:
             color = VARIANT_COLORS.get(v, FG)
             tk.Label(col_f, text=f"{v}  {owned}/{total}", fg=color, bg=PANEL_BG, font=FONT_H,
                      anchor="w").pack(fill="x", pady=(0, 4))
+            effects = core.model.DATA.get("variantEffects", {})
+            effect = effects.get(v)
+            if effects:  # blank line for variants without an effect keeps the columns aligned
+                tk.Label(col_f, text=effect or " ", fg=DIM, bg=PANEL_BG, font=FONT_S, anchor="w", justify="left",
+                         wraplength=190, height=2).pack(fill="x", pady=(0, 4))
             have = [s for s in items if s.owned]
             missing = [s for s in items if not s.owned]
             for s in have:
-                tk.Label(col_f, text=("★ " if s.mastered else "● ") + s.name + ("  (secret)" if s.hidden else ""),
-                         fg=color, bg=PANEL_BG, font=FONT_S, anchor="w").pack(fill="x")
+                self._sprite_row(col_f, s, ("★ " if s.mastered else "") + s.name
+                                 + ("  (secret)" if s.hidden else ""), color, dim=False)
             if have and missing:
                 tk.Frame(col_f, bg=MISSING, height=1).pack(fill="x", pady=4)
             for s in missing:
-                tk.Label(col_f, text="○ " + s.name, fg=MISSING, bg=PANEL_BG, font=FONT_S, anchor="w").pack(fill="x")
-        tk.Label(body, text="● have   ★ mastered   ○ missing", fg=DIM, bg=PANEL_BG, font=FONT_S).grid(
+                self._sprite_row(col_f, s, s.name, MISSING, dim=True)
+        tk.Label(body, text="★ mastered   ·   greyed out = missing", fg=DIM, bg=PANEL_BG, font=FONT_S).grid(
             row=2, column=0, columnspan=len(order), sticky="w", pady=(8, 0))
-        for w in body.winfo_children():
-            w.bind("<Button-1>", lambda e: self.toggle_panel())
+        self._bind_close(body)
         self._place_panel()
+
+    def _bind_close(self, widget):
+        widget.bind("<Button-1>", lambda e: self.toggle_panel())
+        for w in widget.winfo_children():
+            self._bind_close(w)
+
+    def _icon(self, sprite, dim):
+        """PhotoImage for a sprite (cached), or None when no icon file exists for it."""
+        key = sprite.relic_id.lower() + ("_dim" if dim else "")
+        if key not in self._icons:
+            path = ICONS / f"{key}.png"
+            self._icons[key] = tk.PhotoImage(master=self.root, file=str(path)) if path.exists() else None
+        return self._icons[key]
+
+    def _sprite_row(self, parent, sprite, text, color, dim):
+        row = tk.Frame(parent, bg=PANEL_BG)
+        row.pack(fill="x")
+        img = self._icon(sprite, dim)
+        if img:
+            tk.Label(row, image=img, bg=PANEL_BG).pack(side="left")
+        else:
+            tk.Frame(row, bg=PANEL_BG, width=ICON_PX, height=ICON_PX).pack(side="left")
+        tk.Label(row, text=text, fg=color, bg=PANEL_BG, font=FONT_S, anchor="w").pack(side="left", padx=(5, 0))
 
     def _place_panel(self):
         if not self.panel:

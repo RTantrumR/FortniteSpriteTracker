@@ -15,6 +15,11 @@
     "gem": "Gem", "holofoil": "Holofoil", "cube": "Cube", "quack": "Quack",
     "cheatmaster": "Cheat Master", "loothacker": "Loot Hacker", "reaper": "Bounty Hunter"
   },
+  "variantEffects": {
+    "Fortune": "Reveals nearby chests",
+    "Cursed": "Better odds of rare variants; water damages you",
+    "Gold": "3x bonus XP from eliminations"
+  },
   "variantOrder": ["Normal", "Fortune", "Cursed", "Gold", "Gummy", "Galaxy", "Gem", "Holofoil", "Cube", "Quack", "Cheat Master", "Loot Hacker", "Bounty Hunter"],
   "families": {
     "peelybones": {"name": "Halfpeel'd"},

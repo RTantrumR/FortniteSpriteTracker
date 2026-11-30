@@ -22,3 +22,7 @@ Epic after every match. Run `Start.cmd`; tests: `python -m unittest tests.test_t
 - New sprite season = new magpie module id: add it to `sprites.json` (`modules`, `activeModule`).
 
 Backend findings, sources and open questions: [docs/backend.md](docs/backend.md).
+
+## Icons
+`tracker/data/icons/<relic id lowercased>.png` (+ `_dim.png` for missing), 30 px, from the Fortnite wiki.
+New sprites: run `python tools/fetch_icons.py CATALOG.json` (needs Pillow; the tracker itself does not). Rows without an icon file still render.
