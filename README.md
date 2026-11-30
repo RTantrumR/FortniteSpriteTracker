@@ -21,5 +21,5 @@ From source: `python run.py` (Python 3.10+, standard library only). `python -m t
 console, `python -m tracker unlink` removes the device key.
 
 ## Build
-`.uild.ps1 -Version 1.1.0 -SignPfx <pfx> -SignPasswordFile <file>` makes `dist\FortniteSpriteTracker.exe`
+`.\build.ps1 -Version 1.1.0 -SignPfx <pfx> -SignPasswordFile <file>` makes `dist\FortniteSpriteTracker.exe`
 (PyInstaller one file, signed with signtool sha256, no timestamp).
