@@ -166,7 +166,8 @@ def read_catalog(pc_tok, module, start_version, lookahead=6):
             else:
                 misses += 1
         except EpicError as e:
-            if e.status not in (404, 400):
+            # Versions not published yet: 404/400 until late 2026, since then 500 processing_exception.
+            if e.status not in (404, 400) and not e.code.endswith("processing_exception"):
                 raise
             misses += 1
         ver += 1
