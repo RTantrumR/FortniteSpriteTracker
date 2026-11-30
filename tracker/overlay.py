@@ -247,14 +247,14 @@ class Overlay:
             tk.Label(row, image=img, bg=PANEL_BG).pack(side="left")
         else:
             tk.Frame(row, bg=PANEL_BG, width=ICON_PX, height=ICON_PX).pack(side="left")
-        if self._numbered:  # fixed-width number column so the names line up
-            tk.Label(row, text=f"#{sprite.number}" if sprite.number else "", fg=color, bg=PANEL_BG, font=FONT_NUM,
-                     width=3, anchor="e").pack(side="left", padx=(4, 0))
-        # rarity stripe left of the name, Normal sprites only: the game shows no rarity on special variants
+        # rarity stripe left of the number, Normal sprites only: the game shows no rarity on special variants
         if sprite.variant == "Normal" and sprite.rarity in RARITY_COLORS:
             c = RARITY_COLORS[sprite.rarity]
             tk.Frame(row, bg=_mix(c, PANEL_BG, 0.6) if dim else c, width=4, height=ICON_PX - 12).pack(
-                side="left", padx=(6, 0))
+                side="left", padx=(5, 0))
+        if self._numbered:  # fixed-width number column so the names line up
+            tk.Label(row, text=f"#{sprite.number}" if sprite.number else "", fg=color, bg=PANEL_BG, font=FONT_NUM,
+                     width=3, anchor="e").pack(side="left", padx=(4, 0))
         tk.Label(row, text=text, fg=color, bg=PANEL_BG, font=FONT_NAME, anchor="w").pack(side="left", padx=(5, 0))
         if crown:  # the game marks a mastered sprite with a gold crown
             tk.Label(row, text="♛", fg=GOLD, bg=PANEL_BG, font=("Segoe UI Symbol", 10)).pack(side="left", padx=(4, 0))
