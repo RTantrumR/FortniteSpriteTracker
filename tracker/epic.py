@@ -1,5 +1,6 @@
 """Epic Games account + Fortnite backend calls used by the tracker.
 
+Linking: browser sign-in (device code, Switch client) -> exchange to the Android client -> device auth.
 Token chain per sync (every session is killed afterwards, so none linger):
   device auth (Android client)  -> eg1 token
   exchange code                 -> eg1 token for fortnitePCGameClient (EOS only accepts this product)
@@ -15,6 +16,7 @@ import urllib.request
 
 ANDROID = ("3f69e56c7649492c8cc29f1af08a8a12", "b51ee9cb12234f50a69efa67ef53812e")  # fortniteAndroidGameClient
 PC = ("ec684b8c687f479fadea3cb2ad83f5c6", "e1f31c211f28413186262d37a13fc84d")  # fortnitePCGameClient
+SWITCH = ("98f7e42c2e3a4f86a74eb43fbb41ed39", "0a2449a2-001a-451e-afec-3e812901c4d7")  # fortniteNewSwitchGameClient
 
 ACCOUNT = "https://account-public-service-prod.ol.epicgames.com"
 MCP = "https://fngw-mcp-gc-livefn.ol.epicgames.com"
@@ -22,7 +24,6 @@ MAGPIE = "https://fngw-svc-gc-livefn.ol.epicgames.com/api/magpie/v2"
 EOS_AUTH = "https://api.epicgames.dev/auth/v1/oauth/token"
 DEPLOYMENT = "62a9473a2dca46b29ccf17577fcf42d7"  # live-fn
 
-LOGIN_URL = f"https://www.epicgames.com/id/api/redirect?clientId={ANDROID[0]}&responseType=code"
 USER_AGENT = "FortniteSpriteTracker/1.0"
 
 
@@ -64,16 +65,35 @@ def _token(client, what, **form):
                  urllib.parse.urlencode({**form, "token_type": "eg1"}).encode(), what)
 
 
-def parse_code(text):
-    """Accept the raw 32-char code or the whole JSON page Epic shows."""
-    import re
-    text = (text or "").strip()
-    m = re.search(r'"authorizationCode"\s*:\s*"([0-9a-f]{32})"', text) or re.search(r"\b([0-9a-f]{32})\b", text)
-    return m.group(1) if m else None
+def start_browser_login():
+    """Ask Epic for a browser sign-in request (OAuth device code; only the Switch client may).
+
+    Returns verification_uri_complete (the page the user confirms on), device_code, interval, expires_in.
+    """
+    client = _http("POST", f"{ACCOUNT}/account/api/oauth/token",
+                   {"Content-Type": "application/x-www-form-urlencoded", "Authorization": _basic(SWITCH)},
+                   b"grant_type=client_credentials", "sign-in request")
+    return _http("POST", f"{ACCOUNT}/account/api/oauth/deviceAuthorization",
+                 {"Content-Type": "application/x-www-form-urlencoded",
+                  "Authorization": f"bearer {client['access_token']}"},
+                 b"prompt=login", "sign-in request")
 
 
-def login_with_code(code):
-    return _token(ANDROID, "sign-in with code", grant_type="authorization_code", code=code)
+def poll_browser_login(device_code):
+    """The eg1 token once the user confirmed in the browser, None while still waiting."""
+    try:
+        return _token(SWITCH, "browser sign-in", grant_type="device_code", device_code=device_code)
+    except EpicError as e:
+        if e.code.endswith(("authorization_pending", "slow_down")):
+            return None
+        raise
+
+
+def to_client(tok, client, what):
+    """Same account on another client, via a one-time exchange code."""
+    ex = _http("GET", f"{ACCOUNT}/account/api/oauth/exchange",
+               {"Authorization": f"bearer {tok['access_token']}"}, what="exchange code")
+    return _token(client, what, grant_type="exchange_code", exchange_code=ex["code"])
 
 
 def login_device(creds):
@@ -95,9 +115,7 @@ def delete_device_auth(tok, device_id):
 
 
 def to_pc_client(tok):
-    ex = _http("GET", f"{ACCOUNT}/account/api/oauth/exchange",
-               {"Authorization": f"bearer {tok['access_token']}"}, what="exchange code")
-    return _token(PC, "PC client sign-in", grant_type="exchange_code", exchange_code=ex["code"])
+    return to_client(tok, PC, "PC client sign-in")
 
 
 def eos_token(pc_tok):

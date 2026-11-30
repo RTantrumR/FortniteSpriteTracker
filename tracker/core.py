@@ -49,13 +49,34 @@ def save_state(state):
 
 # ---------- linking ----------
 
-def link(code):
-    """Authorization code -> device auth stored encrypted. Returns the display name."""
-    tok = epic.login_with_code(code)
+class LinkCancelled(Exception):
+    pass
+
+
+def link_in_browser(open_page, cancelled=lambda: False):
+    """Sign in through Epic's confirm page; nothing to copy. open_page(url) shows the page to the user.
+    Blocks until the user confirms (or the request expires / cancelled() is true). Returns the display name."""
+    req = epic.start_browser_login()
+    open_page(req["verification_uri_complete"])
+    deadline = time.monotonic() + int(req.get("expires_in", 600))
+    interval = max(2, int(req.get("interval", 10)))
+    switch = None
+    while switch is None:
+        for _ in range(interval * 4):
+            if cancelled():
+                raise LinkCancelled()
+            time.sleep(0.25)
+        if time.monotonic() > deadline:
+            raise RuntimeError("The sign-in page expired. Press Sign in to try again.")
+        switch = epic.poll_browser_login(req["device_code"])
+    android = None
     try:
-        creds = epic.create_device_auth(tok)
+        android = epic.to_client(switch, epic.ANDROID, "Android client sign-in")
+        creds = epic.create_device_auth(android)
+        creds["displayName"] = creds.get("displayName") or switch.get("displayName")
     finally:
-        epic.kill(tok)
+        epic.kill(android)
+        epic.kill(switch)
     save_creds(creds)
     return creds.get("displayName") or creds["accountId"]
 

@@ -398,7 +398,6 @@ class Overlay:
     def link_dialog(self):
         import threading
         import webbrowser
-        from . import epic
         d = tk.Toplevel(self.root)
         d.title("Link Epic account")
         try:
@@ -407,45 +406,62 @@ class Overlay:
             pass
         d.attributes("-topmost", True)
         d.resizable(False, False)
-        f = tk.Frame(d, padx=14, pady=12)
+        f = tk.Frame(d, padx=16, pady=14)
         f.pack()
-        tk.Label(f, justify="left", text="1. Sign in at epicgames.com in your browser.\n"
-                 "2. Open the code page once (every load makes a new code).\n"
-                 "3. Copy the code, or the whole page, and paste it below.").pack(anchor="w")
-        tk.Button(f, text="Open the code page", command=lambda: webbrowser.open(epic.LOGIN_URL)).pack(
-            anchor="w", pady=8)
-        entry = tk.Entry(f, width=60)
-        entry.pack(anchor="w")
-        status = tk.Label(f, text="", fg="#b00020", wraplength=380, justify="left")
-        status.pack(anchor="w", pady=(6, 0))
+        tk.Label(f, justify="left", wraplength=360,
+                 text="Sign in with your Epic Games account so the tracker can read your sprite collection.\n\n"
+                      "Sign in opens Epic's page in your browser. Confirm there, and this window "
+                      "closes by itself.").pack(anchor="w")
+        status = tk.Label(f, text="", fg="#b00020", wraplength=360, justify="left")
+        status.pack(anchor="w", pady=(10, 0))
+        reopen = tk.Button(f, text="Open the page again", relief="flat", fg="#1a5fb4", cursor="hand2")
+        flow = {"cancel": False, "url": None, "busy": False}
 
         def done(result):
+            flow["busy"] = False
+            if not d.winfo_exists():
+                return
+            if isinstance(result, core.LinkCancelled):
+                return
             if isinstance(result, Exception):
+                reopen.pack_forget()
                 status.config(text=str(result), fg="#b00020")
-                btn.config(state="normal")
+                btn.config(state="normal", text="Sign in")
             else:
                 d.destroy()
                 self.tracker.sync_async("linked")
 
+        def opened(url):
+            flow["url"] = url
+            webbrowser.open(url)
+            self.q.put(("call", lambda: d.winfo_exists() and (
+                status.config(text="Waiting for you to confirm in the browser…", fg="#444444"),
+                reopen.pack(anchor="w"))))
+
         def go():
-            code = epic.parse_code(entry.get())
-            if not code:
-                status.config(text="No 32-character code found in what was pasted.")
+            if flow["busy"]:
                 return
-            btn.config(state="disabled")
-            status.config(text="Linking…", fg="#444444")
+            flow.update(cancel=False, busy=True)
+            btn.config(state="disabled", text="Waiting…")
+            status.config(text="Contacting Epic…", fg="#444444")
 
             def work():
                 try:
-                    r = core.link(code)
+                    r = core.link_in_browser(opened, lambda: flow["cancel"])
                 except Exception as e:
                     r = e
                 self.q.put(("call", lambda: done(r)))
             threading.Thread(target=work, daemon=True).start()
 
-        btn = tk.Button(f, text="Link", width=12, command=go)
-        btn.pack(anchor="e", pady=(8, 0))
-        entry.focus_set()
+        def close():
+            flow["cancel"] = True
+            d.destroy()
+
+        reopen.config(command=lambda: flow["url"] and webbrowser.open(flow["url"]))
+        btn = tk.Button(f, text="Sign in", width=14, command=go)
+        btn.pack(anchor="e", pady=(10, 0))
+        d.protocol("WM_DELETE_WINDOW", close)
+        btn.focus_set()
 
     # ---------- plumbing ----------
     def _game_event(self, ev):

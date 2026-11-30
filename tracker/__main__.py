@@ -1,5 +1,5 @@
 """python -m tracker            -> overlay (re-reads after every match)
-python -m tracker link       -> sign in once and store a device auth (console)
+python -m tracker link       -> sign in through the browser and store a device auth
 python -m tracker unlink     -> remove the device auth from Epic and this PC
 python -m tracker sync       -> one read, printed to the console
 python -m tracker show INVENTORY.json CATALOG.json -> overlay from saved files, no account
@@ -19,15 +19,13 @@ def _files_reader(inv_path, cat_path):
 def main(argv):
     cmd = argv[0] if argv else "overlay"
     if cmd == "link":
-        from . import core, epic
-        print("1. Sign in at epicgames.com in your browser.")
-        print("2. Open this page ONCE (each load makes a new code and cancels the previous one):")
-        print("   " + epic.LOGIN_URL)
-        code = epic.parse_code(input("3. Paste the code or the whole page here, then Enter: "))
-        if not code:
-            sys.exit("No 32-character code found.")
-        name = core.link(code)
-        print(f"Linked {name}. Start the overlay with Start.cmd.")
+        import webbrowser
+        from . import core
+
+        def show(url):
+            print("Confirm the sign-in in your browser:", url)
+            webbrowser.open(url)
+        print(f"Linked {core.link_in_browser(show)}.")
     elif cmd == "unlink":
         from . import core
         core.unlink()
