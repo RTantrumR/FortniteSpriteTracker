@@ -3,6 +3,6 @@ __pycache__/
 profiles/
 fetch_profiles.py
 *.tmp
-.build-venv/
-build/
+bin/
+obj/
 dist/

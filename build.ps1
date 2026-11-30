@@ -1,10 +1,10 @@
 <#
-  Builds dist\FortniteSpriteTracker.exe (one file, no console) with PyInstaller from a private venv.
-  -SignPfx <file.pfx> -SignPasswordFile <file> signs the exe with that certificate via the Windows SDK's
-  signtool.exe (sha256, no timestamp server), the same way Tantrum's Battlegrounds Toolkit signs its builds.
+  Builds dist\FortniteSpriteTracker.exe (C#, .NET Framework 4.8: one file, nothing to install on Windows 10/11).
+  -SignPfx <file.pfx> -SignPasswordFile <file> signs it with that certificate via the Windows SDK's signtool.exe
+  (sha256, no timestamp server), the same way Tantrum's Battlegrounds Toolkit signs its builds.
 #>
 param(
-    [string]$Version = "1.0.0",
+    [string]$Version = "2.0.0",
     [string]$SignPfx,
     [string]$SignPasswordFile
 )
@@ -12,44 +12,12 @@ $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $here
 
-$venv = Join-Path $here ".build-venv"
-$py = Join-Path $venv "Scripts\python.exe"
-if (-not (Test-Path $py)) {
-    python -m venv $venv
-    & $py -m pip install --quiet --upgrade pip
-    & $py -m pip install --quiet pyinstaller
-}
+dotnet build (Join-Path $here "src\FortniteSpriteTracker\FortniteSpriteTracker.csproj") -c Release -nologo -v q "-p:Version=$Version"
+if ($LASTEXITCODE -ne 0) { throw "dotnet build failed (exit $LASTEXITCODE)" }
 
-$parts = ($Version.Split(".") + @("0", "0", "0", "0"))[0..3] -join ", "
-$verFile = Join-Path $here "build\version.txt"
-New-Item -ItemType Directory -Force (Join-Path $here "build") | Out-Null
-@"
-VSVersionInfo(
-  ffi=FixedFileInfo(filevers=($parts), prodvers=($parts)),
-  kids=[
-    StringFileInfo([StringTable('040904B0', [
-      StringStruct('CompanyName', 'TantrumUA'),
-      StringStruct('FileDescription', 'Fortnite Sprite Tracker'),
-      StringStruct('FileVersion', '$Version'),
-      StringStruct('InternalName', 'FortniteSpriteTracker'),
-      StringStruct('LegalCopyright', 'Copyright (C) 2026 TantrumUA'),
-      StringStruct('OriginalFilename', 'FortniteSpriteTracker.exe'),
-      StringStruct('ProductName', 'Fortnite Sprite Tracker'),
-      StringStruct('ProductVersion', '$Version')])]),
-    VarFileInfo([VarStruct('Translation', [1033, 1200])])
-  ]
-)
-"@ | Set-Content -Encoding utf8 $verFile
-
-& $py -m PyInstaller --noconfirm --clean --onefile --windowed --noupx `
-    --name FortniteSpriteTracker `
-    --icon (Join-Path $here "tracker\data\app.ico") `
-    --version-file $verFile `
-    --add-data ((Join-Path $here "tracker\data") + ";tracker\data") `
-    --distpath dist --workpath build\work --specpath build `
-    run.py
-if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed (exit $LASTEXITCODE)" }
+New-Item -ItemType Directory -Force (Join-Path $here "dist") | Out-Null
 $exe = Join-Path $here "dist\FortniteSpriteTracker.exe"
+Copy-Item (Join-Path $here "src\FortniteSpriteTracker\bin\Release\net48\FortniteSpriteTracker.exe") $exe -Force
 
 if ($SignPfx) {
     if (-not (Test-Path $SignPfx)) { throw "Certificate not found: $SignPfx" }
