@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+profiles/
+fetch_profiles.py
+*.tmp
