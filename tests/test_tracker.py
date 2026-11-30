@@ -41,6 +41,17 @@ class ModelTests(unittest.TestCase):
         names = [n for _, n, _, _ in col.families()]
         self.assertEqual(names[:2], ["Halfpeel'd", "Sir Oscar the Second"])
 
+    def test_book_numbers_seen_in_game(self):
+        n = model.book_number
+        seen = {("peelybones", "Fortune"): 2, ("parrot", "Normal"): 5, ("parrot", "Cursed"): 7, ("parrot", "Gold"): 8,
+                ("barreloffish", "Fortune"): 10, ("compass", "Normal"): 13, ("treasurechest", "Normal"): 17,
+                ("unbotheredfish", "Cursed"): 23, ("treasuremap", "Fortune"): 26, ("squibbly", "Cursed"): 31,
+                ("piratecalamari", "Fortune"): 34, ("playmakerbrewery", "Normal"): 37,
+                ("whitetiger", "Fortune"): 46, ("coinpile", "Fortune"): 50, ("feedjet", "Normal"): 57}
+        for (fam, var), num in seen.items():
+            self.assertEqual(n(fam, var), num, (fam, var))
+        self.assertIsNone(n("yortmelee", "Normal"))
+
     def test_diff(self):
         cat, inv = fixture()
         prev = model.snapshot(model.build(MOD, cat, inv))
@@ -48,8 +59,8 @@ class ModelTests(unittest.TestCase):
         inv[0]["counts"][model.CURRENCY] = 6500
         inv[0]["entitlementMetadata"]["WhiteTiger_Variant_Jeweled"] = '{"ml":true}'
         texts = [t for _, t in model.diff(prev, model.build(MOD, cat, inv))]
-        self.assertIn("New: Cursed Sir Oscar the Second", texts)
-        self.assertIn("Mastered: Fortune Sir Oscar the Second", texts)
+        self.assertIn("New: #47 Cursed Sir Oscar the Second", texts)
+        self.assertIn("Mastered: #46 Fortune Sir Oscar the Second", texts)
         self.assertIn("Dust +1,500", texts)
 
     @unittest.skipUnless(os.environ.get("SPRITE_CAPTURE"), "set SPRITE_CAPTURE to a folder with captured files")

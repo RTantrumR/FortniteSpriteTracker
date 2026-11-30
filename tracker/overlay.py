@@ -18,7 +18,11 @@ FONT = ("Segoe UI", 10)
 FONT_B = ("Segoe UI Semibold", 11)
 FONT_H = ("Segoe UI Semibold", 10)
 FONT_S = ("Segoe UI", 9)
-HOTKEY = "F9"
+HOTKEY = "T"  # default; override with "hotkey" in state.json (a letter, digit or F1-F12)
+# The game draws sprite names in white heavy condensed italic capitals (Burbank); closest stock font:
+FONT_NAME = ("Bahnschrift SemiBold Condensed", 12, "bold italic")
+FONT_TITLE = ("Bahnschrift SemiBold Condensed", 16, "bold italic")
+HOLO_BG, HOLO_FG = "#cdc3ff", "#14161c"  # the game's pale holographic effect bar, dark text
 ICONS = Path(__file__).parent / "data" / "icons"
 ICON_PX = 30
 
@@ -36,6 +40,8 @@ class Overlay:
         self._topmost = None
         self._drag = None
         self._icons = {}
+        self.hotkey = str(self.tracker.state.get("hotkey") or HOTKEY).upper()
+        self._key_down = False
         self._build_strip()
 
     # ---------- strip ----------
@@ -53,13 +59,13 @@ class Overlay:
         self.lbl_mast = tk.Label(top, text="", fg=GOLD, bg=BG, font=FONT)
         self.lbl_dust = tk.Label(top, text="", fg=DIM, bg=BG, font=FONT)
         self.lbl_sync = tk.Label(top, text="", fg=DIM, bg=BG, font=FONT_S)
-        self.lbl_key = tk.Label(top, text=HOTKEY, fg=MISSING, bg=BG, font=FONT_S)
+        self.lbl_key = tk.Label(top, text=self.hotkey, fg=MISSING, bg=BG, font=FONT_S)
         for w in (self.lbl_title, self.lbl_count, self.lbl_mast, self.lbl_dust, self.lbl_sync, self.lbl_key):
             w.pack(side="left", padx=(0, 9))
         self.lbl_alert = tk.Label(r, text="", fg=BG, bg=WARN, font=FONT_H, anchor="w", padx=10)
         self.lbl_changes = tk.Label(r, text="", fg=GOLD, bg=BG, font=FONT_S, anchor="w", justify="left", padx=10)
         self.menu = tk.Menu(r, tearoff=0)
-        self.menu.add_command(label=f"Show / hide collection ({HOTKEY})", command=self.toggle_panel)
+        self.menu.add_command(label=f"Show / hide collection ({self.hotkey})", command=self.toggle_panel)
         self.menu.add_command(label="Refresh now", command=lambda: self.tracker.sync_async("manual"))
         self.menu.add_separator()
         self.menu.add_command(label="Unlink Epic account…", command=self._unlink)
@@ -108,7 +114,7 @@ class Overlay:
 
     def _show_alert(self, pending):
         if self.held:
-            names = ", ".join(f"{s.variant} {s.name}" if s.variant != "Normal" else s.name for s in self.held)
+            names = ", ".join(s.label for s in self.held)
             self.lbl_alert.config(text=f"New sprite: {names}. Extract to keep it")
             extra = {"before": self.lbl_changes} if self.lbl_changes.winfo_ismapped() else {}
             self.lbl_alert.pack(fill="x", **extra)
@@ -124,7 +130,7 @@ class Overlay:
     def _render(self, col, changes, err):
         if col:
             self.lbl_count.config(text=f"{col.owned}/{col.total}")
-            self.lbl_mast.config(text=f"★ {col.mastered}")
+            self.lbl_mast.config(text=f"♛ {col.mastered}")
             self.lbl_dust.config(text=f"Dust {col.dust:,}" if col.dust is not None else "")
         if err:
             self.lbl_sync.config(text=f"⚠ {err[:70]}", fg=WARN)
@@ -166,8 +172,10 @@ class Overlay:
         body.pack()
         head = tk.Frame(body, bg=PANEL_BG)
         head.grid(row=0, column=0, columnspan=len(order), sticky="w", pady=(0, 8))
-        tk.Label(head, text=f"{col.module_name}", fg=FG, bg=PANEL_BG, font=FONT_B).pack(side="left")
-        tk.Label(head, text=f"   {col.owned}/{col.total} collected   ★ {col.mastered} mastered"
+        tk.Label(head, text=f"{col.module_name.upper()} {col.owned}", fg="#ffffff", bg=PANEL_BG,
+                 font=FONT_TITLE).pack(side="left")
+        tk.Label(head, text=f"/{col.total}", fg=DIM, bg=PANEL_BG, font=FONT_TITLE).pack(side="left")
+        tk.Label(head, text=f"    ♛ {col.mastered} mastered"
                  + (f"   Dust {col.dust:,}" if col.dust is not None else ""),
                  fg=DIM, bg=PANEL_BG, font=FONT).pack(side="left")
         for j, v in enumerate(order):
@@ -182,21 +190,26 @@ class Overlay:
             effects = core.model.DATA.get("variantEffects", {})
             effect = effects.get(v)
             if effects:  # blank line for variants without an effect keeps the columns aligned
-                tk.Label(col_f, text=effect or " ", fg=DIM, bg=PANEL_BG, font=FONT_S, anchor="w", justify="left",
+                tk.Label(col_f, text=effect or " ", fg=HOLO_FG, bg=HOLO_BG if effect else PANEL_BG,
+                         font=FONT_S, anchor="w", justify="left", padx=6,
                          wraplength=190, height=2).pack(fill="x", pady=(0, 4))
             have = [s for s in items if s.owned]
             missing = [s for s in items if not s.owned]
             for s in have:
-                self._sprite_row(col_f, s, ("★ " if s.mastered else "") + s.name
-                                 + ("  (secret)" if s.hidden else ""), color, dim=False)
+                self._sprite_row(col_f, s, self._row_text(s) + ("  (SECRET)" if s.hidden else ""), color,
+                                 dim=False, crown=s.mastered)
             if have and missing:
                 tk.Frame(col_f, bg=MISSING, height=1).pack(fill="x", pady=4)
             for s in missing:
-                self._sprite_row(col_f, s, s.name, MISSING, dim=True)
-        tk.Label(body, text="★ mastered   ·   greyed out = missing", fg=DIM, bg=PANEL_BG, font=FONT_S).grid(
+                self._sprite_row(col_f, s, self._row_text(s), MISSING, dim=True)
+        tk.Label(body, text="♛ mastered   ·   greyed out = missing", fg=DIM, bg=PANEL_BG, font=FONT_S).grid(
             row=2, column=0, columnspan=len(order), sticky="w", pady=(8, 0))
         self._bind_close(body)
         self._place_panel()
+
+    @staticmethod
+    def _row_text(s):
+        return (f"#{s.number}  " if s.number else "") + s.name.upper()
 
     def _bind_close(self, widget):
         widget.bind("<Button-1>", lambda e: self.toggle_panel())
@@ -211,7 +224,7 @@ class Overlay:
             self._icons[key] = tk.PhotoImage(master=self.root, file=str(path)) if path.exists() else None
         return self._icons[key]
 
-    def _sprite_row(self, parent, sprite, text, color, dim):
+    def _sprite_row(self, parent, sprite, text, color, dim, crown=False):
         row = tk.Frame(parent, bg=PANEL_BG)
         row.pack(fill="x")
         img = self._icon(sprite, dim)
@@ -219,7 +232,9 @@ class Overlay:
             tk.Label(row, image=img, bg=PANEL_BG).pack(side="left")
         else:
             tk.Frame(row, bg=PANEL_BG, width=ICON_PX, height=ICON_PX).pack(side="left")
-        tk.Label(row, text=text, fg=color, bg=PANEL_BG, font=FONT_S, anchor="w").pack(side="left", padx=(5, 0))
+        tk.Label(row, text=text, fg=color, bg=PANEL_BG, font=FONT_NAME, anchor="w").pack(side="left", padx=(5, 0))
+        if crown:  # the game marks a mastered sprite with a gold crown
+            tk.Label(row, text="♛", fg=GOLD, bg=PANEL_BG, font=("Segoe UI Symbol", 10)).pack(side="left", padx=(4, 0))
 
     def _place_panel(self):
         if not self.panel:
@@ -251,6 +266,14 @@ class Overlay:
                 win.set_topmost(h, want)
             self._topmost = want
         self.root.after(500, self._zorder_tick)
+
+    def _key_tick(self):
+        """Panel key: only looked at while Fortnite is in front, and never taken away from the game."""
+        down = win.game_in_front() and win.key_down(self.hotkey)
+        if down and not self._key_down:
+            self.toggle_panel()
+        self._key_down = down
+        self.root.after(40, self._key_tick)
 
     # ---------- plumbing ----------
     def _game_event(self, ev):
@@ -293,8 +316,8 @@ class Overlay:
     def run(self):
         from .logwatch import LogWatcher
         LogWatcher(self._game_event).start()
-        win.Hotkey(HOTKEY, lambda: self.q.put(("toggle",))).start()
         self.tracker.sync_async("startup")
         self.root.after(200, self._pump)
         self.root.after(500, self._zorder_tick)
+        self.root.after(500, self._key_tick)
         self.root.mainloop()

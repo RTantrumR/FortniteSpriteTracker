@@ -92,18 +92,9 @@ def screen_size():
     return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 
 
-class Hotkey(threading.Thread):
-    """Global hotkey (RegisterHotKey -- only this key combination, no keyboard hooks)."""
-
-    def __init__(self, key, callback):
-        super().__init__(daemon=True, name="hotkey")
-        self.vk, self.callback, self.ok = VK.get(key.upper()), callback, None
-
-    def run(self):
-        self.ok = bool(self.vk and user32.RegisterHotKey(None, 1, 0x4000, self.vk))  # MOD_NOREPEAT
-        if not self.ok:
-            return
-        msg = wintypes.MSG()
-        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-            if msg.message == WM_HOTKEY:
-                self.callback()
+def key_down(key):
+    """Is this key held right now? key: a letter, a digit or F1-F12. Reads state only; the key still
+    reaches whatever window has focus."""
+    key = key.upper()
+    vk = VK.get(key) or (ord(key) if len(key) == 1 and key.isalnum() else None)
+    return bool(vk and user32.GetAsyncKeyState(vk) & 0x8000)

@@ -29,6 +29,13 @@ class Sprite:
     mastered: bool = False
     xp: int = 0
     summon_cost: int | None = None
+    number: int | None = None  # "#N" in the in-game collection book; None for secret/unknown sprites
+
+    @property
+    def label(self):
+        """Name as the game writes it: '#31 Cursed Lil' Squibbly'."""
+        num = f"#{self.number} " if self.number else ""
+        return num + (f"{self.variant} {self.name}" if self.variant != "Normal" else self.name)
 
     @property
     def owned(self):
@@ -76,6 +83,17 @@ class Collection:
                 for k in keys]
 
 
+BOOK_VARIANTS = ["Normal", "Fortune", "Cursed", "Gold"]
+
+
+def book_number(family, variant):
+    """Collection-book number, verified in game 2026-12-01 for the Treasure Hunters book."""
+    fams = [k for k, v in DATA["families"].items() if not v.get("hidden")]
+    if family not in fams or variant not in BOOK_VARIANTS:
+        return None
+    return fams.index(family) * 4 + BOOK_VARIANTS.index(variant) + 1
+
+
 def build(module, catalog, inventory_modules):
     """catalog: {relic_id: {...}} (may be empty); inventory_modules: list from epic.read_inventory."""
     inv = next((m for m in inventory_modules if m.get("moduleId", "").split(":")[0] == module), {})
@@ -101,6 +119,7 @@ def build(module, catalog, inventory_modules):
             hidden=bool(info.get("hidden")), count=int(counts.get(rid, 0) or 0),
             mastered=bool(m.get("ml")), xp=int(m.get("xp") or 0),
             summon_cost=((catalog.get(rid) or {}).get("attributes") or {}).get("summonCost"),
+            number=book_number(key, variant) if module == DATA["activeModule"] else None,
         ))
     return col
 
@@ -119,7 +138,7 @@ def diff(prev, col):
     out = []
     for s in col.sprites:
         b = before.get(s.relic_id, {})
-        label = f"{s.variant} {s.name}" if s.variant != "Normal" else s.name
+        label = s.label
         if s.owned and not b.get("c"):
             out.append(("new", f"New: {label}"))
         if s.mastered and not b.get("m"):
