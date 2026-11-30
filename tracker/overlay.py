@@ -20,7 +20,8 @@ FONT_H = ("Segoe UI Semibold", 10)
 FONT_S = ("Segoe UI", 9)
 HOTKEY = "T"  # default; override with "hotkey" in state.json (a letter, digit or F1-F12)
 # The game draws sprite names in white heavy condensed italic capitals (Burbank); closest stock font:
-FONT_NAME = ("Bahnschrift SemiBold Condensed", 12, "bold italic")
+FONT_NAME = ("Bahnschrift SemiBold Condensed", 12)
+FONT_NUM = ("Bahnschrift Condensed", 14, "bold")
 FONT_TITLE = ("Bahnschrift SemiBold Condensed", 16, "bold italic")
 HOLO_BG, HOLO_FG = "#cdc3ff", "#14161c"  # the game's pale holographic effect bar, dark text
 ICONS = Path(__file__).parent / "data" / "icons"
@@ -168,6 +169,7 @@ class Overlay:
         order = [v for v in ("Normal", "Fortune", "Cursed", "Gold") if any(s.variant == v for s in visible)]
         order += sorted({s.variant for s in visible} - set(order))
         fam_order = [k for k, *_ in col.families()]
+        self._numbered = any(s.number for s in visible)
         body = tk.Frame(self.panel, bg=PANEL_BG, padx=12, pady=10)
         body.pack()
         head = tk.Frame(body, bg=PANEL_BG)
@@ -209,7 +211,7 @@ class Overlay:
 
     @staticmethod
     def _row_text(s):
-        return (f"#{s.number}  " if s.number else "") + s.name.upper()
+        return s.name.upper()
 
     def _bind_close(self, widget):
         widget.bind("<Button-1>", lambda e: self.toggle_panel())
@@ -232,6 +234,9 @@ class Overlay:
             tk.Label(row, image=img, bg=PANEL_BG).pack(side="left")
         else:
             tk.Frame(row, bg=PANEL_BG, width=ICON_PX, height=ICON_PX).pack(side="left")
+        if self._numbered:  # fixed-width number column so the names line up
+            tk.Label(row, text=f"#{sprite.number}" if sprite.number else "", fg=color, bg=PANEL_BG, font=FONT_NUM,
+                     width=3, anchor="e").pack(side="left", padx=(4, 0))
         tk.Label(row, text=text, fg=color, bg=PANEL_BG, font=FONT_NAME, anchor="w").pack(side="left", padx=(5, 0))
         if crown:  # the game marks a mastered sprite with a gold crown
             tk.Label(row, text="♛", fg=GOLD, bg=PANEL_BG, font=("Segoe UI Symbol", 10)).pack(side="left", padx=(4, 0))
