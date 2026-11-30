@@ -6,6 +6,7 @@ Rules:
 """
 import queue
 import tkinter as tk
+import tkinter.font as tkfont
 from datetime import datetime
 from pathlib import Path
 
@@ -23,7 +24,8 @@ HOTKEY = "T"  # default; override with "hotkey" in state.json (a letter, digit o
 FONT_NAME = ("Bahnschrift SemiBold Condensed", 12)
 RARITY_COLORS = {"Rare": "#2f9bff", "Epic": "#b45cff", "Legendary": "#ff8a2a", "Mythic": "#ffd83a"}
 RAINBOW = ["#b48cff", "#ff8fd0", "#ffe07a", "#8dffb0", "#7ad8ff", "#b48cff"]  # the "Special" bar on the game's tiles
-RAINBOW_W, STRIP_PX = 90, 2  # one colour cycle; tiled so even short names show the whole rainbow
+RAINBOW_W = 110  # one colour cycle; tiled so even short names show the whole rainbow
+TINT, TINT_DIM = 0.72, 0.88  # how far name backgrounds fade into the panel (owned, missing)
 
 
 def _mix(a, b, t):
@@ -52,6 +54,7 @@ class Overlay:
         self._topmost = None
         self._drag = None
         self._icons = {}
+        self._name_font = tkfont.Font(root=self.root, family=FONT_NAME[0], size=FONT_NAME[1])
         self.hotkey = str(self.tracker.state.get("hotkey") or HOTKEY).upper()
         self._key_down = False
         self._build_strip()
@@ -220,7 +223,8 @@ class Overlay:
         samples = [s for r in RARITY_COLORS for s in visible if s.rarity == r and s.variant == "Normal"]
         samples = list({s.rarity: s for s in samples}.values()) + [s for s in visible if s.variant != "Normal"][:1]
         for smp in samples:
-            self._strip(legend, smp, False, width=18 if smp.variant == "Normal" else 60).pack(side="left", padx=(0, 5))
+            self._swatch(legend, smp, False, 18 if smp.variant == "Normal" else 60, 12, strength=0.45).pack(
+                side="left", padx=(0, 5))
             tk.Label(legend, text=smp.rarity if smp.variant == "Normal" else "Special", fg=DIM, bg=PANEL_BG,
                      font=FONT_S).pack(side="left", padx=(0, 12))
         tk.Label(legend, text="♛ mastered   ·   greyed out = missing", fg=DIM, bg=PANEL_BG, font=FONT_S).pack(side="left")
@@ -255,37 +259,37 @@ class Overlay:
         if self._numbered:  # fixed-width number column so the names line up
             tk.Label(row, text=f"#{sprite.number}" if sprite.number else "", fg=color, bg=PANEL_BG, font=FONT_NUM,
                      width=3, anchor="e").pack(side="left", padx=(4, 0))
-        cell = tk.Frame(row, bg=PANEL_BG)  # name with its rarity strip underneath
-        cell.pack(side="left", padx=(5, 0))
-        line = tk.Frame(cell, bg=PANEL_BG)
-        line.pack(anchor="w")
-        tk.Label(line, text=text, fg=color, bg=PANEL_BG, font=FONT_NAME, anchor="w", pady=0).pack(side="left")
+        # name on a faint rarity-coloured background (rainbow for special variants, as on the game's tiles)
+        w = self._name_font.measure(text) + 12
+        cv = self._swatch(row, sprite, dim, w, ICON_PX - 8)
+        cv.create_text(6, (ICON_PX - 8) // 2, text=text, fill=color, font=self._name_font, anchor="w")
+        cv.pack(side="left", padx=(5, 0))
         if crown:  # the game marks a mastered sprite with a gold crown
-            tk.Label(line, text="♛", fg=GOLD, bg=PANEL_BG, font=("Segoe UI Symbol", 10), pady=0).pack(
-                side="left", padx=(4, 0))
-        self._strip(cell, sprite, dim).pack(fill="x")
+            tk.Label(row, text="♛", fg=GOLD, bg=PANEL_BG, font=("Segoe UI Symbol", 10)).pack(side="left", padx=(4, 0))
 
-    def _strip(self, parent, sprite, dim, width=1):
-        """Thin bar in the sprite's rarity colour; special variants get the game's rainbow bar instead."""
-        special = sprite.variant != "Normal"
-        if not special:
-            c = RARITY_COLORS.get(sprite.rarity, PANEL_BG)
-            return tk.Frame(parent, bg=_mix(c, PANEL_BG, 0.6) if dim else c, height=STRIP_PX, width=width)
-        key = "rainbow_dim" if dim else "rainbow"
+    def _swatch(self, parent, sprite, dim, width, height, strength=None):
+        """Canvas filled with the sprite's rarity colour, or the rainbow for special variants,
+        blended most of the way into the panel background."""
+        fade = strength if strength is not None else (TINT_DIM if dim else TINT)
+        cv = tk.Canvas(parent, width=width, height=height, bg=PANEL_BG, highlightthickness=0, bd=0)
+        if sprite.variant == "Normal":
+            c = RARITY_COLORS.get(sprite.rarity)
+            if c:
+                cv.configure(bg=_mix(c, PANEL_BG, fade))
+            return cv
+        key = ("rainbow", fade, height)
         if key not in self._icons:
-            im = tk.PhotoImage(master=self.root, width=RAINBOW_W, height=STRIP_PX)
+            im = tk.PhotoImage(master=self.root, width=RAINBOW_W, height=height)
             n = len(RAINBOW) - 1
             cols = []
             for x in range(RAINBOW_W):
-                t = x / (RAINBOW_W - 1) * n
+                t = x / RAINBOW_W * n
                 k = min(int(t), n - 1)
-                c = _mix(RAINBOW[k + 1], RAINBOW[k], t - k)
-                cols.append(_mix(c, PANEL_BG, 0.6) if dim else c)
-            for y in range(STRIP_PX):
-                im.put("{" + " ".join(cols) + "}", to=(0, y))
+                cols.append(_mix(_mix(RAINBOW[k + 1], RAINBOW[k], 1 - (t - k)), PANEL_BG, fade))
+            line = "{" + " ".join(cols) + "}"
+            im.put(" ".join([line] * height), to=(0, 0))
             self._icons[key] = im
-        cv = tk.Canvas(parent, height=STRIP_PX, width=width, bg=PANEL_BG, highlightthickness=0, bd=0)
-        for k in range(4):
+        for k in range(width // RAINBOW_W + 1):
             cv.create_image(k * RAINBOW_W, 0, image=self._icons[key], anchor="nw")
         return cv
 
