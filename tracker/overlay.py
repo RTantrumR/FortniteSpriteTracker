@@ -22,6 +22,16 @@ HOTKEY = "T"  # default; override with "hotkey" in state.json (a letter, digit o
 # The game draws sprite names in white heavy condensed italic capitals (Burbank); closest stock font:
 FONT_NAME = ("Bahnschrift SemiBold Condensed", 12)
 RARITY_COLORS = {"Rare": "#2f9bff", "Epic": "#b45cff", "Legendary": "#ff8a2a", "Mythic": "#ffd83a"}
+RAINBOW = ["#b48cff", "#ff8fd0", "#ffe07a", "#8dffb0", "#7ad8ff", "#b48cff"]  # the "Special" bar on the game's tiles
+RAINBOW_W, STRIP_PX = 90, 2  # one colour cycle; tiled so even short names show the whole rainbow
+
+
+def _mix(a, b, t):
+    """Blend #rrggbb a toward b by t (0..1)."""
+    pa, pb = (int(a[i:i + 2], 16) for i in (1, 3, 5)), (int(b[i:i + 2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(pa, pb))
+
+
 FONT_NUM = ("Bahnschrift Condensed", 14, "bold")
 FONT_TITLE = ("Bahnschrift SemiBold Condensed", 16, "bold italic")
 HOLO_BG, HOLO_FG = "#cdc3ff", "#14161c"  # the game's pale holographic effect bar, dark text
@@ -207,9 +217,12 @@ class Overlay:
                 self._sprite_row(col_f, s, self._row_text(s), MISSING, dim=True)
         legend = tk.Frame(body, bg=PANEL_BG)
         legend.grid(row=2, column=0, columnspan=len(order), sticky="w", pady=(8, 0))
-        for name in [r for r in RARITY_COLORS if any(s.rarity == r for s in visible)]:
-            tk.Frame(legend, bg=RARITY_COLORS[name], width=4, height=12).pack(side="left", padx=(0, 4))
-            tk.Label(legend, text=name, fg=DIM, bg=PANEL_BG, font=FONT_S).pack(side="left", padx=(0, 12))
+        samples = [s for r in RARITY_COLORS for s in visible if s.rarity == r and s.variant == "Normal"]
+        samples = list({s.rarity: s for s in samples}.values()) + [s for s in visible if s.variant != "Normal"][:1]
+        for smp in samples:
+            self._strip(legend, smp, False, width=18 if smp.variant == "Normal" else 60).pack(side="left", padx=(0, 5))
+            tk.Label(legend, text=smp.rarity if smp.variant == "Normal" else "Special", fg=DIM, bg=PANEL_BG,
+                     font=FONT_S).pack(side="left", padx=(0, 12))
         tk.Label(legend, text="♛ mastered   ·   greyed out = missing", fg=DIM, bg=PANEL_BG, font=FONT_S).pack(side="left")
         self._bind_close(body)
         self._place_panel()
@@ -234,9 +247,6 @@ class Overlay:
     def _sprite_row(self, parent, sprite, text, color, dim, crown=False):
         row = tk.Frame(parent, bg=PANEL_BG)
         row.pack(fill="x")
-        # rarity stripe, like the coloured bar on the game's sprite tiles
-        tk.Frame(row, bg=RARITY_COLORS.get(sprite.rarity, PANEL_BG), width=4, height=ICON_PX - 6).pack(
-            side="left", padx=(0, 4))
         img = self._icon(sprite, dim)
         if img:
             tk.Label(row, image=img, bg=PANEL_BG).pack(side="left")
@@ -245,9 +255,39 @@ class Overlay:
         if self._numbered:  # fixed-width number column so the names line up
             tk.Label(row, text=f"#{sprite.number}" if sprite.number else "", fg=color, bg=PANEL_BG, font=FONT_NUM,
                      width=3, anchor="e").pack(side="left", padx=(4, 0))
-        tk.Label(row, text=text, fg=color, bg=PANEL_BG, font=FONT_NAME, anchor="w").pack(side="left", padx=(5, 0))
+        cell = tk.Frame(row, bg=PANEL_BG)  # name with its rarity strip underneath
+        cell.pack(side="left", padx=(5, 0))
+        line = tk.Frame(cell, bg=PANEL_BG)
+        line.pack(anchor="w")
+        tk.Label(line, text=text, fg=color, bg=PANEL_BG, font=FONT_NAME, anchor="w", pady=0).pack(side="left")
         if crown:  # the game marks a mastered sprite with a gold crown
-            tk.Label(row, text="♛", fg=GOLD, bg=PANEL_BG, font=("Segoe UI Symbol", 10)).pack(side="left", padx=(4, 0))
+            tk.Label(line, text="♛", fg=GOLD, bg=PANEL_BG, font=("Segoe UI Symbol", 10), pady=0).pack(
+                side="left", padx=(4, 0))
+        self._strip(cell, sprite, dim).pack(fill="x")
+
+    def _strip(self, parent, sprite, dim, width=1):
+        """Thin bar in the sprite's rarity colour; special variants get the game's rainbow bar instead."""
+        special = sprite.variant != "Normal"
+        if not special:
+            c = RARITY_COLORS.get(sprite.rarity, PANEL_BG)
+            return tk.Frame(parent, bg=_mix(c, PANEL_BG, 0.6) if dim else c, height=STRIP_PX, width=width)
+        key = "rainbow_dim" if dim else "rainbow"
+        if key not in self._icons:
+            im = tk.PhotoImage(master=self.root, width=RAINBOW_W, height=STRIP_PX)
+            n = len(RAINBOW) - 1
+            cols = []
+            for x in range(RAINBOW_W):
+                t = x / (RAINBOW_W - 1) * n
+                k = min(int(t), n - 1)
+                c = _mix(RAINBOW[k + 1], RAINBOW[k], t - k)
+                cols.append(_mix(c, PANEL_BG, 0.6) if dim else c)
+            for y in range(STRIP_PX):
+                im.put("{" + " ".join(cols) + "}", to=(0, y))
+            self._icons[key] = im
+        cv = tk.Canvas(parent, height=STRIP_PX, width=width, bg=PANEL_BG, highlightthickness=0, bd=0)
+        for k in range(4):
+            cv.create_image(k * RAINBOW_W, 0, image=self._icons[key], anchor="nw")
+        return cv
 
     def _place_panel(self):
         if not self.panel:
