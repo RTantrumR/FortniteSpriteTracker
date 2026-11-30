@@ -1,4 +1,4 @@
-"""Dev tool: download sprite icons from the Fortnite wiki into tracker/data/icons.
+"""Dev tool: download sprite icons from the Fortnite wiki into data/icons.
 
 Writes <relic_id lowercased>.png (owned look) and <id>_dim.png (missing look), SIZE px.
 Needs Pillow; the tracker itself only loads the finished PNGs.
@@ -6,6 +6,7 @@ Usage: python tools/fetch_icons.py CATALOG.json
 """
 import io
 import json
+import re
 import sys
 import time
 import urllib.parse
@@ -14,11 +15,20 @@ from pathlib import Path
 
 from PIL import Image, ImageEnhance
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tracker import model  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent
+DATA = json.loads((ROOT / "data" / "sprites.json").read_text(encoding="utf-8"))
+CURRENCY = "Currency_ExtractionPoints"
+
+
+def parse_relic(relic_id):
+    """'WhiteTiger_Variant_Jeweled' -> ('whitetiger', 'WhiteTiger', 'Fortune'); same rule as the app."""
+    parts = re.split(r"_Variat(?:ion|ed)?_|_Variant_", relic_id, maxsplit=1, flags=re.I)
+    var_raw = parts[1] if len(parts) > 1 else "A"
+    return parts[0].lower(), parts[0], DATA["variants"].get(var_raw.lower(), var_raw)
+
 
 SIZE = 30
-OUT = Path(__file__).resolve().parent.parent / "tracker" / "data" / "icons"
+OUT = ROOT / "data" / "icons"
 BASE = "https://fortnite.weirdgloop.org/images/thumb/{f}/60px-{f}"
 PREFIX = {"Normal": "", "Fortune": "Fortune_", "Cursed": "Cursed_", "Gold": "Gold_"}
 
@@ -27,10 +37,10 @@ def main(catalog_path):
     cat = json.load(open(catalog_path, encoding="utf-8"))
     OUT.mkdir(parents=True, exist_ok=True)
     for rid in sorted(cat):
-        if rid == model.CURRENCY:
+        if rid == CURRENCY:
             continue
-        key, raw, variant = model.parse_relic(rid)
-        name = model.DATA["families"].get(key, {}).get("name")
+        key, raw, variant = parse_relic(rid)
+        name = DATA["families"].get(key, {}).get("name")
         dst = OUT / f"{rid.lower()}.png"
         if not name or variant not in PREFIX or dst.exists():
             print("skip", rid)

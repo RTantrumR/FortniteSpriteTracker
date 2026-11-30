@@ -3,3 +3,6 @@ __pycache__/
 profiles/
 fetch_profiles.py
 *.tmp
+bin/
+obj/
+dist/

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Run: dotnet run, project tests/SpriteTracker.Tests; set SPRITE_CAPTURE for the real-data check. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FortniteSpriteTracker\FortniteSpriteTracker.csproj" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+</Project>

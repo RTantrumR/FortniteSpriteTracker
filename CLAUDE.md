@@ -1,28 +1,35 @@
 # Fortnite Sprite Tracker
 
-Windows overlay (Python stdlib, tkinter + ctypes) showing the owner's Fortnite sprite collection, re-read from
-Epic after every match. Run `Start.cmd`; tests: `python -m unittest tests.test_tracker`
-(set `SPRITE_CAPTURE` to a folder with captured `relic_inventory_treasurehunters.json` /
-`relic_catalog_treasurehunters.json` to run the real-data check, which must give 23/57 and 11 mastered as of 2026-11-30).
+Windows overlay (C#, .NET Framework 4.8 WinForms, no NuGet packages) showing the owner's Fortnite sprite collection,
+re-read from Epic after every match. Build + sign: `build.ps1` -> `dist\FortniteSpriteTracker.exe` (one file).
+Tests: `dotnet run --project tests/SpriteTracker.Tests -c Release` (set `SPRITE_CAPTURE` to a folder with captured
+`relic_inventory_treasurehunters.json` / `relic_catalog_treasurehunters.json` for the real-data check: 23/57, 11 mastered
+as of 2026-11-30). Python v1 was replaced on 2026-12-01 (git history up to `7ca69a9`).
 
-## Layout
-- `tracker/epic.py`: Epic calls (device auth, exchange to PC client, EOS token, magpie inventory, relic catalogue).
-- `tracker/model.py` + `tracker/data/sprites.json`: relic ids -> names/variants, hidden secret sprites, diff.
-- `tracker/core.py`: storage in `%APPDATA%\FortniteSpriteTracker`, sync, `PickupReminder`, `LiveWatch` (in-match polling).
-- `tracker/logwatch.py`: follows `FortniteGame.log` for match start/end, lobby, pickup, extraction.
-- `tracker/overlay.py`, `tracker/win.py`: strip + collection panel (key T, polled only while the game is foreground, never swallowed; `"hotkey"` in state.json overrides); z-order and Win32 helpers.
+## Layout (`src/FortniteSpriteTracker/`)
+- `Epic.cs`: Epic calls (device code sign-in, device auth, exchange to PC client, EOS token, magpie inventory, catalogue).
+- `Model.cs` + `data/sprites.json` (embedded): relic ids -> names/variants/book numbers/rarity, hidden secret sprites, diff.
+- `Store.cs`, `Tracker.cs`: `%APPDATA%\FortniteSpriteTracker` files (same format as v1), sync, linking, `PickupReminder`, `LiveWatch`.
+- `LogWatcher.cs`: follows `FortniteGame.log` for match start/end, lobby, pickup, extraction.
+- `App.cs`, `OverlayForm.cs`, `Layout.cs`: overlay window, strip + panel layout (Tk geometry from v1), z-order, keys, tray.
+- `TrayMenu.cs`, `DarkDialog.cs`, `LinkForm.cs`: dark menu renderer, styled dialogs (sign-in, unlink confirm).
 
 ## Rules
 - Never read or open the game process (EAC). Game detection is by window class `UnrealWindow` + title `Fortnite`.
-- Overlay is topmost only while Fortnite or the overlay is foreground; windows use `WS_EX_NOACTIVATE`; no window
-  may be screen-sized (clamp to screen - 1 px) or the taskbar hides.
+- One overlay window = primary screen inset 1 px on every side (owner's rule, deliberate); outside the strip/panel it
+  is the colour key, so see-through and click-through. Topmost only while Fortnite or the overlay is foreground, the
+  panel is pinned from the tray, or a rebind runs. `WS_EX_NOACTIVATE` + `MA_NOACTIVATE`. See [docs/app.md](docs/app.md).
+- Every window the user sees uses the overlay's dark look (owner: stock dialogs look like a scam). No stock MessageBox.
+- Menu shows Link or Unlink, never both.
+- Linking is OAuth device code on the Switch client (browser Confirm page, auto pickup); see docs/backend.md.
 - Kill every eg1 session after use; device auth is the only standing credential.
 - Magpie needs `Bearer` (capital B) and the EOS token must come from an eg1 token of `fortnitePCGameClient`.
-- Catalogue versions: old ones answer with stale data; always probe upward.
+- Catalogue versions: old ones answer with stale data; always probe upward. Unpublished ones answer 500 (was 404).
 - New sprite season = new magpie module id: add it to `sprites.json` (`modules`, `activeModule`).
+- Signing: self-signed TantrumUA cert outside the repo (`E:\PYPY\toolkit-signing\`), sha256, no timestamp; never add it to a trusted root store.
 
-Backend findings, sources and open questions: [docs/backend.md](docs/backend.md).
+Backend findings, sources and open questions: [docs/backend.md](docs/backend.md). App design, measurements: [docs/app.md](docs/app.md).
 
 ## Icons
-`tracker/data/icons/<relic id lowercased>.png` (+ `_dim.png` for missing), 30 px, from the Fortnite wiki.
-New sprites: run `python tools/fetch_icons.py CATALOG.json` (needs Pillow; the tracker itself does not). Rows without an icon file still render.
+`data/icons/<relic id lowercased>.png` (+ `_dim.png` for missing), 30 px, from the Fortnite wiki, embedded in the exe.
+New sprites: run `python tools/fetch_icons.py CATALOG.json` (dev tool, needs Pillow). Rows without an icon still render.
