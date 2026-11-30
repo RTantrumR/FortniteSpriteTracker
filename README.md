@@ -3,7 +3,7 @@
 A small overlay that shows your Fortnite sprite collection and re-reads it from Epic after every match.
 
 - Strip in the top-left: collected / total, mastered, Sprite Dust, last-match changes.
-- **F9** (or click the strip) opens the collection split into Normal / Fortune / Cursed / Gold, with what you
+- **T** while Fortnite is in front (or click the strip) opens the collection split into Normal / Fortune / Cursed / Gold, with what you
   have (★ = mastered) and what you are missing.
 - Mid-match, after you pick up a sprite it reminds you to extract it (and names it, if Epic reports it before
   extraction; see `docs/backend.md`).

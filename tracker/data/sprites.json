@@ -1,5 +1,5 @@
 {
-  "_about": "Display names for relic families (Epic never sends names). Unknown families fall back to their codename. 'hidden' families are secret sprites the in-game collection book leaves out of its count.",
+  "_about": "Family order is the in-game collection book order (number = position x 4 variants: Normal, Fortune, Cursed, Gold). Display names for relic families (Epic never sends names). Unknown families fall back to their codename. 'hidden' families are secret sprites the in-game collection book leaves out of its count.",
   "modules": {
     "05b7e211-c684-4622-a9e2-10e6ede94d60": {"name": "Treasure Hunters", "catalogVersion": 14},
     "828c9446-3eb8-497e-a282-d95b92243c14": {"name": "Override", "catalogVersion": 21},
@@ -15,6 +15,11 @@
     "gem": "Gem", "holofoil": "Holofoil", "cube": "Cube", "quack": "Quack",
     "cheatmaster": "Cheat Master", "loothacker": "Loot Hacker", "reaper": "Bounty Hunter"
   },
+  "variantEffects": {
+    "Fortune": "Reveals nearby Chests",
+    "Cursed": "Increases chance of rare Sprite variants, water damages you",
+    "Gold": "Gain 3x bonus XP from eliminations"
+  },
   "variantOrder": ["Normal", "Fortune", "Cursed", "Gold", "Gummy", "Galaxy", "Gem", "Holofoil", "Cube", "Quack", "Cheat Master", "Loot Hacker", "Bounty Hunter"],
   "families": {
     "peelybones": {"name": "Halfpeel'd"},
@@ -22,8 +27,8 @@
     "barreloffish": {"name": "Barry O'Fish"},
     "compass": {"name": "Wayfinder"},
     "treasurechest": {"name": "Chester"},
-    "treasuremap": {"name": "Exmarks"},
     "unbotheredfish": {"name": "Kelper"},
+    "treasuremap": {"name": "Exmarks"},
     "squibbly": {"name": "Lil' Squibbly"},
     "piratecalamari": {"name": "Squiplash"},
     "playmakerbrewery": {"name": "Lil' Flacko"},
