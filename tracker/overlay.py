@@ -22,8 +22,8 @@ HOTKEY = "T"  # default; override with "hotkey" in state.json (a letter, digit o
 # The game draws sprite names in white heavy condensed italic capitals (Burbank); closest stock font:
 FONT_NAME = ("Bahnschrift SemiBold Condensed", 12)
 RARITY_COLORS = {"Rare": "#2f9bff", "Epic": "#b45cff", "Legendary": "#ff8a2a", "Mythic": "#ffd83a"}
-RAINBOW = ["#b48cff", "#ff8fd0", "#ffe07a", "#8dffb0", "#7ad8ff", "#b48cff"]  # the "Special" bar on the game's tiles
-RAINBOW_W, STRIP_PX = 90, 2  # one colour cycle; tiled so even short names show the whole rainbow
+RAINBOW = ["#b48cff", "#ff8fd0", "#ffe07a", "#8dffb0", "#7ad8ff"]  # the "Special" bar on the game's tiles
+STRIP_PX = 3
 
 
 def _mix(a, b, t):
@@ -271,23 +271,28 @@ class Overlay:
         if not special:
             c = RARITY_COLORS.get(sprite.rarity, PANEL_BG)
             return tk.Frame(parent, bg=_mix(c, PANEL_BG, 0.6) if dim else c, height=STRIP_PX, width=width)
-        key = "rainbow_dim" if dim else "rainbow"
+        cv = tk.Canvas(parent, height=STRIP_PX, width=width, bg=PANEL_BG, highlightthickness=0, bd=0)
+        # the whole rainbow is stretched over the strip, whatever its length
+        cv.bind("<Configure>", lambda e: self._draw_rainbow(cv, e.width, dim))
+        return cv
+
+    def _draw_rainbow(self, cv, width, dim):
+        if width < 2:
+            return
+        key = ("rainbow", width, dim)
         if key not in self._icons:
-            im = tk.PhotoImage(master=self.root, width=RAINBOW_W, height=STRIP_PX)
+            im = tk.PhotoImage(master=self.root, width=width, height=STRIP_PX)
             n = len(RAINBOW) - 1
             cols = []
-            for x in range(RAINBOW_W):
-                t = x / (RAINBOW_W - 1) * n
+            for x in range(width):
+                t = x / (width - 1) * n
                 k = min(int(t), n - 1)
-                c = _mix(RAINBOW[k + 1], RAINBOW[k], t - k)
+                c = _mix(RAINBOW[k], RAINBOW[k + 1], t - k)  # blend from this colour toward the next
                 cols.append(_mix(c, PANEL_BG, 0.6) if dim else c)
-            for y in range(STRIP_PX):
-                im.put("{" + " ".join(cols) + "}", to=(0, y))
+            im.put(" ".join(["{" + " ".join(cols) + "}"] * STRIP_PX), to=(0, 0))
             self._icons[key] = im
-        cv = tk.Canvas(parent, height=STRIP_PX, width=width, bg=PANEL_BG, highlightthickness=0, bd=0)
-        for k in range(4):
-            cv.create_image(k * RAINBOW_W, 0, image=self._icons[key], anchor="nw")
-        return cv
+        cv.delete("all")
+        cv.create_image(0, 0, image=self._icons[key], anchor="nw")
 
     def _place_panel(self):
         if not self.panel:
