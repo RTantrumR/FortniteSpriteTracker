@@ -124,6 +124,8 @@ static class Tests
         {
             Eq("match_start", LogWatcher.Classify("[x]LogFort: MatchState changed previous=WaitingToStart current=InProgress"));
             Eq("lobby", LogWatcher.Classify("LogFort: UFortGameInstance::ReturnToMainMenu() - GfpsInPendingGameState: 0"));
+            Eq("bus_exit", LogWatcher.Classify("LogDynamicUI: Removing scene: DynamicUIScene_BusReticle [FortLocalPlayer_2147482646]"));
+            Eq(null, LogWatcher.Classify("LogDynamicUI: Adding scene: DynamicUIScene_BusReticle [FortLocalPlayer_2147482646]"));
             Eq("pickup", LogWatcher.Classify("LogDynamicUI: Adding scene: UIScene_SpriteExtraction_AcquisitionToast [P]"));
             Eq(null, LogWatcher.Classify("LogDynamicUI: Removing scene: UIScene_SpriteExtraction_AcquisitionToast [P]"));
             Eq(null, LogWatcher.Classify("LogDynamicUI: Warning: Tried to Add an already active Scene: UIScene_SpriteExtraction_AcquisitionToast"));
@@ -153,13 +155,22 @@ static class Tests
         {
             double t = 0;
             var r = new PickupReminder(() => t);
+            // 2026-12-01 match: HUD toast on the bus, a 0.1 s toast later on the bus, the equipped sprite at the jump
             r.Event("match_start");
-            t = 1; Eq(0, r.Event("pickup"), "equipped sprite toast at start");
-            t = 60; Eq(1, r.Event("pickup"));
-            t = 90; Eq(0, r.Event("extracted"));
-            t = 91; Eq(0, r.Event("pickup"), "toast right after extraction");
-            t = 200; Eq(1, r.Event("pickup"));
+            t = 3.7; Eq(0, r.Event("pickup"), "HUD toast at start");
+            t = 51; Eq(0, r.Event("pickup"), "short toast on the bus");
+            t = 61.90; Eq(0, r.Event("pickup"), "equipped sprite, just before the jump");
+            t = 62.0; r.Event("bus_exit");
+            t = 62.5; Eq(0, r.Event("pickup"), "jump toast logged after the reticle");
+            t = 120; Eq(1, r.Event("pickup"));
+            t = 150; Eq(0, r.Event("extracted"));
+            t = 150.7; Eq(0, r.Event("pickup"), "toast right after extraction");
+            t = 300; Eq(1, r.Event("pickup"));
             Eq(0, r.Event("lobby"));
+            // no bus line at all: counts again once the fallback has passed
+            t = 1000; r.Event("match_start");
+            t = 1100; Eq(0, r.Event("pickup"));
+            t = 1200; Eq(1, r.Event("pickup"));
         });
 
         Run("panel layout fits columns and rows", () =>

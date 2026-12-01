@@ -19,6 +19,7 @@ namespace SpriteTracker
             ("current=InProgress", "match_start"),
             ("current=WaitingPostMatch", "match_end"),
             ("UFortGameInstance::ReturnToMainMenu()", "lobby"),
+            ("Removing scene: DynamicUIScene_BusReticle", "bus_exit"),
             ("Adding scene: UIScene_SpriteExtraction_AcquisitionToast", "pickup"),
             ("Adding scene: UIScene_SpriteExtraction_SuccessfulExtractionBanner", "extracted"),
         };

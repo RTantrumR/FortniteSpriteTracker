@@ -198,15 +198,19 @@ namespace SpriteTracker
         }
     }
 
-    /// <summary>'Picked up a sprite but not extracted yet' from log events. Ignores the toast the game shows
-    /// right after match start (the equipped sprite) and the one that follows an extraction banner.</summary>
+    /// <summary>'Picked up a sprite but not extracted yet' from log events. Toasts before the bus jump are not
+    /// pickups: the HUD raises some while on the bus, and the sprite equipped in the lobby is granted ~0.1 s before
+    /// the bus reticle goes away. The toast that follows an extraction banner is ignored too.</summary>
     public sealed class PickupReminder
     {
+        /// <summary>No bus-exit line this long after match start (bus jumps took 48-78 s): treat as landed.</summary>
+        const double BusFallback = 150;
         static readonly Stopwatch Clock = Stopwatch.StartNew();
         readonly Func<double> clock;
         public bool InMatch;
         public int Pending;
-        double start = -1e9, extracted = -1e9;
+        double start = -1e9, landed = -1e9, extracted = -1e9;
+        bool onBus;
 
         public PickupReminder(Func<double> clock = null) => this.clock = clock ?? (() => Clock.Elapsed.TotalSeconds);
 
@@ -215,12 +219,14 @@ namespace SpriteTracker
             var now = clock();
             switch (ev)
             {
-                case "match_start": InMatch = true; Pending = 0; start = now; break;
+                case "match_start": InMatch = true; onBus = true; Pending = 0; start = now; break;
+                case "bus_exit": onBus = false; landed = now; break;
                 case "match_end":
                 case "lobby": InMatch = false; Pending = 0; break;
                 case "extracted": Pending = 0; extracted = now; break;
                 case "pickup":
-                    if (InMatch && now - start > 15 && now - extracted > 5) Pending++;
+                    bool landedNow = onBus ? now - start > BusFallback : now - landed > 3;
+                    if (InMatch && landedNow && now - extracted > 5) Pending++;
                     break;
             }
             return Pending;
