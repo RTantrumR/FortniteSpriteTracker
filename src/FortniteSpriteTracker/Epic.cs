@@ -48,7 +48,7 @@ namespace SpriteTracker
         const string Magpie = "https://fngw-svc-gc-livefn.ol.epicgames.com/api/magpie/v2";
         const string EosAuth = "https://api.epicgames.dev/auth/v1/oauth/token";
         const string Deployment = "62a9473a2dca46b29ccf17577fcf42d7";  // live-fn
-        const string UserAgent = "FortniteSpriteTracker/2.0";
+        static readonly string UserAgent = "FortniteSpriteTracker/" + typeof(Epic).Assembly.GetName().Version.ToString(3);
         const string FormType = "application/x-www-form-urlencoded";
 
         static Epic()

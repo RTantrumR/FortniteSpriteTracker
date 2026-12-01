@@ -4,7 +4,7 @@
   (sha256, no timestamp server), the same way Tantrum's Battlegrounds Toolkit signs its builds.
 #>
 param(
-    [string]$Version = "2.0.0",
+    [string]$Version = "1.0.0",
     [string]$SignPfx,
     [string]$SignPasswordFile
 )

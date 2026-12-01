@@ -21,6 +21,6 @@ A small overlay that shows your Fortnite sprite collection and re-reads it from 
 Console: `FortniteSpriteTracker.exe sync` does one read, `FortniteSpriteTracker.exe unlink` removes the device key.
 
 ## Build
-`.\build.ps1 -Version 2.0.0 -SignPfx <pfx> -SignPasswordFile <file>` makes `dist\FortniteSpriteTracker.exe`
+`.\build.ps1 -Version 1.0.0 -SignPfx <pfx> -SignPasswordFile <file>` makes `dist\FortniteSpriteTracker.exe`
 (.NET Framework 4.8, needs the .NET SDK; signed with signtool sha256, no timestamp).
 Tests: `dotnet run --project tests/SpriteTracker.Tests -c Release`.
