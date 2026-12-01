@@ -14,6 +14,7 @@ namespace SpriteTracker
         public static readonly string StatePath = Path.Combine(Home, "state.json");
         public static readonly string HistoryPath = Path.Combine(Home, "history.jsonl");
         public static readonly string LivePath = Path.Combine(Home, "live.jsonl");
+        public static readonly string SyncLogPath = Path.Combine(Home, "sync.jsonl");
         static readonly byte[] Entropy = Encoding.ASCII.GetBytes("FortniteSpriteTracker");
 
         /// <summary>Hold while reading or changing the shared state dictionary.</summary>

@@ -58,7 +58,7 @@ namespace SpriteTracker
 
         public void Sync(string reason = "manual")
         {
-            if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) return;  // a sync is already running
+            if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) { LogSync(reason, "skipped: a sync is already running"); return; }
             try
             {
                 var module = Module;
@@ -112,6 +112,7 @@ namespace SpriteTracker
                     State["snapshot"] = snap;
                 }
                 Store.SaveState(State);
+                LogSync(reason, $"ok {col.Owned}/{col.Total}, dust {col.Dust}, {changes.Count} changes");
                 Collection = col; LastSync = DateTime.Now;
                 onUpdate(col, changes, null);
             }
@@ -120,16 +121,25 @@ namespace SpriteTracker
                 var msg = e.Message;
                 if (e.Code.Contains("device_auth") || e.Code.EndsWith("invalid_grant") || e.Code.Contains("account_not_found"))
                     msg = "Sign-in rejected (device auth removed?): right-click → Link Epic account";
+                LogSync(reason, "error: " + e.Message);
                 onUpdate(Collection, new List<(string, string)>(), msg);
             }
             catch (Exception e)  // network down etc.
             {
+                LogSync(reason, $"error: {e.GetType().Name}: {e.Message}");
                 onUpdate(Collection, new List<(string, string)>(), $"{e.GetType().Name}: {e.Message}");
             }
             finally
             {
                 Interlocked.Exchange(ref busy, 0);
             }
+        }
+
+        void LogSync(string reason, string result)
+        {
+            if (Reader != null) return;
+            try { Store.AppendLine(Store.SyncLogPath, new Dictionary<string, object> { ["at"] = Store.Now(), ["reason"] = reason, ["result"] = result }); }
+            catch (Exception) { }
         }
 
         public void SyncAsync(string reason = "manual", double delaySeconds = 0) => Task.Run(async () =>
