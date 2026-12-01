@@ -165,6 +165,7 @@ static class Tests
             t = 120; Eq(1, r.Event("pickup"));
             t = 150; Eq(0, r.Event("extracted"));
             t = 150.7; Eq(0, r.Event("pickup"), "toast right after extraction");
+            t = 158.7; Eq(0, r.Event("pickup"), "extracted sprite put back in the slot (8.7 s after the banner)");
             t = 300; Eq(1, r.Event("pickup"));
             Eq(0, r.Event("lobby"));
             // no bus line at all: counts again once the fallback has passed
