@@ -7,16 +7,14 @@ namespace SpriteTracker
     /// <summary>
     /// The one overlay window: the primary screen inset by 1 px on every side (a window covering the whole monitor
     /// reads to Windows as a fullscreen app and keeps the taskbar down). Everything outside the strip and the panel
-    /// is the colour key, so it is see-through and clicks go to whatever is underneath. WS_EX_NOACTIVATE and
-    /// MA_NOACTIVATE: clicking the strip never takes focus from the game.
+    /// is the colour key, so it is see-through. WS_EX_TRANSPARENT makes the whole window click-through, strip and
+    /// panel included: the mouse always reaches the game (owner: stray clicks on the overlay mid-fight). Opening
+    /// and closing go through the panel key and the tray. WS_EX_NOACTIVATE + MA_NOACTIVATE as a second guard.
     /// </summary>
     public sealed class OverlayForm : Form
     {
         public const string WindowTitle = "Fortnite Sprite Tracker - Overlay";
         public View Strip, Panel;
-        public event Action<MouseEventArgs> StripDown, StripMove, StripUp;
-        public event Action PanelClick;
-        bool stripPressed;
         Rectangle lastStrip, lastPanel;  // where each view was last drawn
 
         public OverlayForm()
@@ -49,7 +47,7 @@ namespace SpriteTracker
             get
             {
                 var cp = base.CreateParams;
-                cp.ExStyle |= Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE;
+                cp.ExStyle |= Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TRANSPARENT;
                 return cp;
             }
         }
@@ -57,6 +55,7 @@ namespace SpriteTracker
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == Native.WM_MOUSEACTIVATE) { m.Result = (IntPtr)Native.MA_NOACTIVATE; return; }
+            if (m.Msg == Native.WM_NCHITTEST) { m.Result = (IntPtr)Native.HTTRANSPARENT; return; }
             base.WndProc(ref m);
         }
 
@@ -77,24 +76,6 @@ namespace SpriteTracker
         {
             Panel?.Draw(e.Graphics);
             Strip?.Draw(e.Graphics);
-        }
-
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            if (Strip != null && Strip.Bounds.Contains(e.Location)) { stripPressed = true; StripDown?.Invoke(e); }
-            else if (Panel != null && Panel.Bounds.Contains(e.Location) && e.Button == MouseButtons.Left) PanelClick?.Invoke();
-        }
-
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            if (stripPressed) StripMove?.Invoke(e);
-        }
-
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            if (!stripPressed) return;
-            stripPressed = false;
-            StripUp?.Invoke(e);
         }
     }
 }

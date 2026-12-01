@@ -35,16 +35,12 @@ namespace SpriteTracker
         // strip contents
         string count = "…", mast = "", dust = "", sync = "";
         Color syncColor = Theme.Dim;
-        Point stripPos;  // surface coordinates
+        Point stripPos;  // surface coordinates; from state["overlay"], the overlay itself never takes the mouse
         View stripView, panelView;
-        Point? dragStart;
-        Point dragOrigin;
-        bool dragged;
 
         delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
         [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc proc, uint pid, uint thread, uint flags);
         [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
-        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         readonly WinEventProc onForeground;  // held: native code calls it
         readonly IntPtr fgHook;
 
@@ -54,10 +50,6 @@ namespace SpriteTracker
             lock (Store.StateLock) hotkey = (J.Str(J.Get(tracker.State, "hotkey")) ?? DefaultKey).ToUpperInvariant();
 
             form = new OverlayForm();
-            form.StripDown += StripDown;
-            form.StripMove += StripMove;
-            form.StripUp += StripUp;
-            form.PanelClick += TogglePanel;
             Point screenPos;
             lock (Store.StateLock)
             {
@@ -161,37 +153,6 @@ namespace SpriteTracker
             Relayout();
         }
 
-        void StripDown(MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Right) { ShowMenu(Cursor.Position); return; }
-            if (e.Button != MouseButtons.Left) return;
-            dragStart = Cursor.Position;
-            dragOrigin = stripPos;
-            dragged = false;
-        }
-
-        void StripMove(MouseEventArgs e)
-        {
-            if (dragStart == null) return;
-            var p = Cursor.Position;
-            int dx = p.X - dragStart.Value.X, dy = p.Y - dragStart.Value.Y;
-            if (!dragged && Math.Abs(dx) + Math.Abs(dy) <= 3) return;
-            dragged = true;
-            stripPos = new Point(dragOrigin.X + dx, dragOrigin.Y + dy);
-            Relayout();
-        }
-
-        void StripUp(MouseEventArgs e)
-        {
-            if (dragStart == null) return;
-            dragStart = null;
-            if (!dragged) { TogglePanel(); return; }
-            if (tracker.Reader != null) return;
-            var s = form.ToScreen(stripPos);
-            lock (Store.StateLock) tracker.State["overlay"] = new Dictionary<string, object> { ["x"] = s.X, ["y"] = s.Y };
-            Store.SaveState(tracker.State);
-        }
-
         // ---------- collection panel ----------
         void TogglePanel()
         {
@@ -277,12 +238,6 @@ namespace SpriteTracker
         }
 
         // ---------- menu, linking ----------
-        void ShowMenu(Point screen)
-        {
-            SetForegroundWindow(form.Handle);  // so a click anywhere else closes the menu
-            menu.Show(screen);
-        }
-
         void ShowLinkDialog()
         {
             if (linkForm != null && !linkForm.IsDisposed) { linkForm.Activate(); return; }
