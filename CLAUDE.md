@@ -22,6 +22,8 @@ as of 2026-11-30). Python v1 was replaced on 2026-12-01 (git history up to `7ca6
 - Every window the user sees uses the overlay's dark look (owner: stock dialogs look like a scam). No stock MessageBox.
 - Menu shows Link or Unlink, never both.
 - Linking is OAuth device code on the Switch client (browser Confirm page, auto pickup); see docs/backend.md.
+- Pickup toasts before the bus jump (`Removing scene: DynamicUIScene_BusReticle`) are not pickups: the HUD on the
+  bus and the lobby-equipped sprite raise them. Sync outcomes go to `%APPDATA%\FortniteSpriteTracker\sync.jsonl`.
 - Kill every eg1 session after use; device auth is the only standing credential.
 - Magpie needs `Bearer` (capital B) and the EOS token must come from an eg1 token of `fortnitePCGameClient`.
 - Catalogue versions: old ones answer with stale data; always probe upward. Unpublished ones answer 500 (was 404).
