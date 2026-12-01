@@ -16,12 +16,20 @@ namespace SpriteTracker
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+        [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int index);
+        [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int index, int value);
         [DllImport("kernel32.dll")] public static extern bool AttachConsole(int pid);
+        delegate bool EnumProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc fn, IntPtr l);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2), HWND_BOTTOM = new IntPtr(1);
         public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
         public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000, WS_EX_TRANSPARENT = 0x20;
-        public const int WM_MOUSEACTIVATE = 0x21, MA_NOACTIVATE = 3, WM_NCHITTEST = 0x84, HTTRANSPARENT = -1;
+        public const int WM_MOUSEACTIVATE = 0x21, MA_NOACTIVATE = 3, WM_NCHITTEST = 0x84, HTTRANSPARENT = -1, GWL_EXSTYLE = -20;
 
         static string Text(Func<IntPtr, StringBuilder, int, int> fn, IntPtr h)
         {
@@ -34,6 +42,16 @@ namespace SpriteTracker
             h != IntPtr.Zero && Text(GetClassName, h) == "UnrealWindow" && Text(GetWindowText, h).StartsWith("Fortnite");
 
         public static bool GameInFront() => IsGameWindow(GetForegroundWindow());
+
+        /// <summary>Bring Fortnite's window to the front if it is open (window calls only, as everywhere else).</summary>
+        public static bool FocusGame()
+        {
+            var game = IntPtr.Zero;
+            EnumWindows((h, l) => { if (IsWindowVisible(h) && IsGameWindow(h)) { game = h; return false; } return true; }, IntPtr.Zero);
+            if (game == IntPtr.Zero) return false;
+            if (IsIconic(game)) ShowWindow(game, 9 /* SW_RESTORE */);
+            return SetForegroundWindow(game);
+        }
 
         public static void SetTopmost(IntPtr h, bool on)
         {

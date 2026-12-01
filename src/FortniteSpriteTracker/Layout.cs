@@ -173,6 +173,29 @@ namespace SpriteTracker
             return v;
         }
 
+        /// <summary>Shown beside the strip while it is being moved: hint, "Reset to top-left", "Done".
+        /// The button rectangles are relative to the view.</summary>
+        public static View MoveBar(out Rectangle reset, out Rectangle done)
+        {
+            var v = new View { Background = Theme.Bg };
+            int pad = Theme.Px(6), gap = Theme.Px(6);
+            var hint = new Label("Drag the strip or the collection", Theme.Small, Theme.Dim, 4);
+            var r = new Label("Reset to top-left", Theme.Head, Theme.Fg, 10, 3);
+            var d = new Label("Done", Theme.Head, Theme.HoloFg, 14, 3);
+            int h = Math.Max(r.Height, d.Height), x = pad;
+            hint.Emit(v, x, pad, hint.Width, h);
+            x += hint.Width + gap;
+            reset = new Rectangle(x, pad, r.Width, h);
+            v.Ops.Add(new FillOp(Theme.MenuHover, reset));
+            r.Emit(v, reset.X, reset.Y, reset.Width, h);
+            x += r.Width + gap;
+            done = new Rectangle(x, pad, d.Width, h);
+            v.Ops.Add(new FillOp(Theme.HoloBg, done));
+            d.Emit(v, done.X, done.Y, done.Width, h);
+            v.Size = new Size(x + d.Width + pad, h + 2 * pad);
+            return v;
+        }
+
         public static View NoData()
         {
             var v = new View { Background = Theme.PanelBg };

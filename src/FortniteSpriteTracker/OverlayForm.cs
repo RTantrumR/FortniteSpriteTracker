@@ -9,13 +9,33 @@ namespace SpriteTracker
     /// reads to Windows as a fullscreen app and keeps the taskbar down). Everything outside the strip and the panel
     /// is the colour key, so it is see-through. WS_EX_TRANSPARENT makes the whole window click-through, strip and
     /// panel included: the mouse always reaches the game (owner: stray clicks on the overlay mid-fight). Opening
-    /// and closing go through the panel key and the tray. WS_EX_NOACTIVATE + MA_NOACTIVATE as a second guard.
+    /// and closing go through the panel key and the tray; only "Move strip" turns the mouse on (TakeMouse).
+    /// WS_EX_NOACTIVATE + MA_NOACTIVATE: even then the overlay never takes focus.
     /// </summary>
     public sealed class OverlayForm : Form
     {
         public const string WindowTitle = "Fortnite Sprite Tracker - Overlay";
-        public View Strip, Panel;
-        Rectangle lastStrip, lastPanel;  // where each view was last drawn
+        public View Strip, Panel, Bar;
+        Rectangle lastStrip, lastPanel, lastBar;  // where each view was last drawn
+        bool takeMouse;
+
+        /// <summary>Mouse on the drawn views (surface coordinates); only raised while TakeMouse is on.</summary>
+        public event Action<MouseEventArgs> SurfaceDown, SurfaceMove, SurfaceUp;
+
+        /// <summary>Off (the default): click-through. On only while the strip is being moved from the tray; the colour
+        /// key area stays click-through either way.</summary>
+        public bool TakeMouse
+        {
+            get => takeMouse;
+            set
+            {
+                if (takeMouse == value) return;
+                takeMouse = value;
+                if (!IsHandleCreated) return;
+                int ex = Native.GetWindowLong(Handle, Native.GWL_EXSTYLE);
+                Native.SetWindowLong(Handle, Native.GWL_EXSTYLE, value ? ex & ~Native.WS_EX_TRANSPARENT : ex | Native.WS_EX_TRANSPARENT);
+            }
+        }
 
         public OverlayForm()
         {
@@ -47,7 +67,7 @@ namespace SpriteTracker
             get
             {
                 var cp = base.CreateParams;
-                cp.ExStyle |= Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TRANSPARENT;
+                cp.ExStyle |= Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | (takeMouse ? 0 : Native.WS_EX_TRANSPARENT);
                 return cp;
             }
         }
@@ -55,20 +75,21 @@ namespace SpriteTracker
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == Native.WM_MOUSEACTIVATE) { m.Result = (IntPtr)Native.MA_NOACTIVATE; return; }
-            if (m.Msg == Native.WM_NCHITTEST) { m.Result = (IntPtr)Native.HTTRANSPARENT; return; }
+            if (m.Msg == Native.WM_NCHITTEST && !takeMouse) { m.Result = (IntPtr)Native.HTTRANSPARENT; return; }
             base.WndProc(ref m);
         }
 
         /// <summary>Replace what is drawn; repaints only the areas that changed.</summary>
-        public void SetViews(View strip, View panel)
+        public void SetViews(View strip, View panel, View bar = null)
         {
             var dirty = Rectangle.Empty;
             void Add(Rectangle r) { if (!r.IsEmpty) dirty = dirty.IsEmpty ? r : Rectangle.Union(dirty, r); }
-            Add(lastStrip); Add(lastPanel);
-            Strip = strip; Panel = panel;
+            Add(lastStrip); Add(lastPanel); Add(lastBar);
+            Strip = strip; Panel = panel; Bar = bar;
             lastStrip = strip?.Bounds ?? Rectangle.Empty;
             lastPanel = panel?.Bounds ?? Rectangle.Empty;
-            Add(lastStrip); Add(lastPanel);
+            lastBar = bar?.Bounds ?? Rectangle.Empty;
+            Add(lastStrip); Add(lastPanel); Add(lastBar);
             if (!dirty.IsEmpty) Invalidate(dirty);
         }
 
@@ -76,6 +97,11 @@ namespace SpriteTracker
         {
             Panel?.Draw(e.Graphics);
             Strip?.Draw(e.Graphics);
+            Bar?.Draw(e.Graphics);
         }
+
+        protected override void OnMouseDown(MouseEventArgs e) { if (takeMouse) SurfaceDown?.Invoke(e); }
+        protected override void OnMouseMove(MouseEventArgs e) { if (takeMouse) SurfaceMove?.Invoke(e); }  // captured while held
+        protected override void OnMouseUp(MouseEventArgs e) { if (takeMouse) SurfaceUp?.Invoke(e); }
     }
 }
