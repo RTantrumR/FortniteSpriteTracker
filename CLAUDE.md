@@ -9,7 +9,7 @@ as of 2026-11-30). Python v1 was replaced on 2026-12-01 (git history up to `7ca6
 ## Layout (`src/FortniteSpriteTracker/`)
 - `Epic.cs`: Epic calls (device code sign-in, device auth, exchange to PC client, EOS token, magpie inventory, catalogue).
 - `Model.cs` + `data/sprites.json` (embedded): relic ids -> names/variants/book numbers/rarity, hidden secret sprites, diff.
-- `Store.cs`, `Tracker.cs`: `%APPDATA%\FortniteSpriteTracker` files (same format as v1), sync, linking, `PickupReminder`, `LiveWatch`.
+- `Store.cs`, `Tracker.cs`: `%APPDATA%\FortniteSpriteTracker` files (same format as v1), sync (also 8 s / 30 s after each extraction), linking, `PickupReminder`.
 - `LogWatcher.cs`: follows `FortniteGame.log` for match start/end, lobby, pickup, extraction.
 - `App.cs`, `OverlayForm.cs`, `Layout.cs`: overlay window, strip + panel layout (Tk geometry from v1), z-order, keys, tray.
 - `TrayMenu.cs`, `DarkDialog.cs`, `LinkForm.cs`: dark menu renderer, styled dialogs (sign-in, unlink confirm).
@@ -23,7 +23,8 @@ as of 2026-11-30). Python v1 was replaced on 2026-12-01 (git history up to `7ca6
 - Menu shows Link or Unlink, never both.
 - Linking is OAuth device code on the Switch client (browser Confirm page, auto pickup); see docs/backend.md.
 - Pickup toasts before the bus jump (`Removing scene: DynamicUIScene_BusReticle`) are not pickups: the HUD on the
-  bus and the lobby-equipped sprite raise them. Sync outcomes go to `%APPDATA%\FortniteSpriteTracker\sync.jsonl`.
+  bus and the lobby-equipped sprite raise them. Magpie records a sprite at extraction, never at pickup.
+  Sync outcomes go to `%APPDATA%\FortniteSpriteTracker\sync.jsonl`.
 - Kill every eg1 session after use; device auth is the only standing credential.
 - Magpie needs `Bearer` (capital B) and the EOS token must come from an eg1 token of `fortnitePCGameClient`.
 - Catalogue versions: old ones answer with stale data; always probe upward. Unpublished ones answer 500 (was 404).
