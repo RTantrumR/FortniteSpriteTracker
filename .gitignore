@@ -6,3 +6,6 @@ fetch_profiles.py
 bin/
 obj/
 dist/
+
+# Private notes: own repo (RTantrumR/FortniteSpriteTracker-docs), never in this public one
+docs/
