@@ -54,7 +54,9 @@ Fortnite Sprite Tracker is an unofficial fan project. It is not affiliated with,
 Epic Games, Inc. Fortnite and the names and artwork of its sprites are trademarks or copyrights of Epic Games, Inc.
 It uses Epic's game services with your own account; use it at your own risk.
 
-Copyright © 2026 TantrumUA. All rights reserved; see [LICENSE](LICENSE).
+Copyright © 2026 TantrumUA. Licensed under the [GNU General Public License v3.0](LICENSE). This program comes with
+ABSOLUTELY NO WARRANTY. The GPL covers this project's code only: Fortnite's names and the sprite artwork (the icons in
+`data/icons` and the screenshot) remain Epic Games' and are not licensed under it.
 
 ## Support
 If the tracker is useful to you, you can support my work as a developer at **[hsbg.cards/support](https://hsbg.cards/support)**.
