@@ -33,6 +33,9 @@ as of 2026-11-30). Python v1 was replaced on 2026-12-01 (git history up to `7ca6
 - Signing: self-signed TantrumUA cert outside the repo (`E:\PYPY\toolkit-signing\`), sha256, no timestamp; never add it to a trusted root store.
 
 Backend findings, sources and open questions: [docs/backend.md](docs/backend.md). App design, measurements: [docs/app.md](docs/app.md).
+`docs/` is its own private repo (RTantrumR/FortniteSpriteTracker-docs), ignored here because this repo is public
+(since 2026-12-01; history rewritten without docs/, backup bundle `E:\PYPY\FortniteSpriteTracker-pre-public.bundle`).
+Commit and push docs changes inside `docs/`, separately from code.
 
 ## Icons
 `data/icons/<relic id lowercased>.png` (+ `_dim.png` for missing), 30 px, from the Fortnite wiki, embedded in the exe.
