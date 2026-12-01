@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -24,6 +25,11 @@ namespace SpriteTracker
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             e.TextColor = e.Item is ToolStripLabel ? Theme.Dim : Theme.Fg;
+            // fixed inset instead of the menu's own text column, so TrayMenu.Fit knows the exact width
+            var r = e.TextRectangle;
+            e.TextFormat = (e.TextFormat | TextFormatFlags.NoPadding) & ~(TextFormatFlags.HorizontalCenter | TextFormatFlags.Right);
+            int x = Math.Max(0, TrayMenu.TextInset + 1 - e.Item.Bounds.Left);  // same left edge in menu coordinates for items and the header
+            e.TextRectangle = new Rectangle(x, r.Y, Math.Max(r.Width, e.Item.Width - x), r.Height);
             base.OnRenderItemText(e);
         }
 
@@ -37,6 +43,23 @@ namespace SpriteTracker
 
     public static class TrayMenu
     {
+        public static readonly int TextInset = Theme.Px(10);
+
+        /// <summary>Width = inset + longest visible text + inset. The stock layout also reserves room for shortcut
+        /// keys and submenu arrows, which this menu has none of. Call after changing items or texts.</summary>
+        public static void Fit(ContextMenuStrip m)
+        {
+            int text = 0;
+            using (var g = Graphics.FromHwnd(IntPtr.Zero))  // NoPadding is only honoured with a device context
+                foreach (ToolStripItem it in m.Items)
+                    if (it.Available && !(it is ToolStripSeparator))
+                        text = Math.Max(text, TextRenderer.MeasureText(g, it.Text, it.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
+            m.AutoSize = true;
+            int h = m.GetPreferredSize(Size.Empty).Height;
+            m.AutoSize = false;
+            m.Size = new Size(2 * TextInset + text + 2, h);  // items start at the 1 px border; padding does not shift them
+        }
+
         public static ContextMenuStrip Create()
         {
             return new ContextMenuStrip

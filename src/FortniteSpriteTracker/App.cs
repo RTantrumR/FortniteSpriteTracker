@@ -94,6 +94,7 @@ namespace SpriteTracker
                 bool linked = System.IO.File.Exists(Store.CredsPath);  // one or the other, never both
                 linkItem.Visible = !linked && tracker.Reader == null;
                 unlinkItem.Visible = linked && tracker.Reader == null;
+                TrayMenu.Fit(menu);
             };
             tray = new NotifyIcon { Icon = icon, Text = "Fortnite Sprite Tracker", ContextMenuStrip = menu, Visible = true };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenFromTray(); };
