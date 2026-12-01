@@ -18,7 +18,7 @@ as of 2026-11-30). Python v1 was replaced on 2026-12-01 (git history up to `7ca6
 - Never read or open the game process (EAC). Game detection is by window class `UnrealWindow` + title `Fortnite`.
 - One overlay window = primary screen inset 1 px on every side (owner's rule, deliberate); outside the strip/panel it
   is the colour key, so see-through. The whole window is click-through (`WS_EX_TRANSPARENT`), strip and panel too
-  (owner: stray clicks mid-fight); only the panel key and the tray take input. Topmost only while Fortnite is
+  (owner: stray clicks mid-fight); only the panel key and the tray take input, except while tray → Move strip runs. Topmost only while Fortnite is
   foreground, the panel is pinned from the tray, or a rebind runs. See [docs/app.md](docs/app.md).
 - The overlay is only the collection (owner): no pickup reminder, no new-sprite alert or change line.
 - Every window the user sees uses the overlay's dark look (owner: stock dialogs look like a scam). No stock MessageBox.

@@ -15,7 +15,8 @@ A small overlay that shows your Fortnite sprite collection and re-reads it from 
    **Sign in**, then **Confirm** on Epic's page that opens in your browser. The window closes by itself. That creates a
    device key for this tracker on your Epic account (stored encrypted for your Windows user).
 2. Play. The strip stays on top only while Fortnite is the active window (Windowed Fullscreen or Windowed mode).
-3. Tray icon: left click opens the collection; right click has refresh, rebind the key, link or unlink, exit.
+3. Tray icon: left click opens the collection; right click has rebind the key, move the strip, refresh, link or
+   unlink, exit.
    Starting the exe again while it runs also opens the collection.
 
 Console: `FortniteSpriteTracker.exe sync` does one read, `FortniteSpriteTracker.exe unlink` removes the device key.
