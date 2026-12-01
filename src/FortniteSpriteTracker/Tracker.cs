@@ -148,12 +148,20 @@ namespace SpriteTracker
             Sync(reason);
         });
 
-        /// <summary>Match end: Epic saves extractions server-side a little after the lobby loads.</summary>
+        /// <summary>Epic records a sprite when it is extracted (seen within ~12 s of the banner), never at pickup, so
+        /// re-read after each extraction; and after the match, in case one landed late.</summary>
         public void OnGameEvent(string ev)
         {
-            if (ev != "lobby") return;
-            SyncAsync("after match", 20);
-            SyncAsync("after match (late)", 120);
+            if (ev == "extracted")
+            {
+                SyncAsync("after extraction", 8);
+                SyncAsync("after extraction (late)", 30);
+            }
+            else if (ev == "lobby")
+            {
+                SyncAsync("after match", 20);
+                SyncAsync("after match (late)", 120);
+            }
         }
 
         /// <summary>Sign in through Epic's confirm page; nothing to copy. openPage(url) shows the page to the user.
@@ -241,134 +249,6 @@ namespace SpriteTracker
                     break;
             }
             return Pending;
-        }
-    }
-
-    /// <summary>
-    /// In-match inventory polling: does Epic record a pickup before extraction? Keeps one signed-in session for
-    /// the match, re-reads the relic inventory shortly after every pickup toast and once a minute, and reports
-    /// relics that were not in the account before the match. Every read goes to live.jsonl.
-    /// onFound runs on the worker thread.
-    /// </summary>
-    public sealed class LiveWatch
-    {
-        const int Period = 60;
-        readonly Tracker tracker;
-        readonly Action<List<Sprite>> onFound;
-        EpicSession sess;
-        Dictionary<string, long> baseline = new Dictionary<string, long>();
-        readonly HashSet<string> reported = new HashSet<string>();
-        volatile bool active;
-        readonly AutoResetEvent wake = new AutoResetEvent(false);
-        readonly object loopLock = new object();
-        object[] lastEvent;
-
-        public LiveWatch(Tracker tracker, Action<List<Sprite>> onFound)
-        {
-            this.tracker = tracker;
-            this.onFound = onFound;
-        }
-
-        public void Event(string ev)
-        {
-            lastEvent = new object[] { ev, Store.Now() };
-            if (ev == "match_start" && tracker.Reader == null)
-            {
-                lock (Store.StateLock)
-                    baseline = (J.GetD(J.GetD(tracker.State, "snapshot"), "sprites") ?? J.NewD())
-                        .ToDictionary(kv => kv.Key, kv => J.Long(J.Get(kv.Value, "c")) ?? 0);
-                lock (reported) reported.Clear();
-                active = true;
-                new Thread(Loop) { IsBackground = true, Name = "livewatch" }.Start();
-            }
-            else if (ev == "match_end" || ev == "lobby")
-            {
-                active = false;
-                wake.Set();
-            }
-            else if (ev == "pickup" && active)
-            {
-                foreach (var d in new[] { 4, 15 }) Task.Delay(d * 1000).ContinueWith(_ => wake.Set());
-            }
-        }
-
-        object[] Read()
-        {
-            var creds = Store.LoadCreds();
-            if (creds == null) return null;
-            for (int attempt = 1; attempt <= 2; attempt++)
-            {
-                try
-                {
-                    if (sess == null) sess = new EpicSession(creds);
-                    return Epic.ReadInventory(sess.Eos, sess.AccountId, new[] { tracker.Module });
-                }
-                catch (EpicError e)
-                {
-                    Close();
-                    if (e.Status != 401 || attempt == 2) throw;
-                }
-            }
-            return null;
-        }
-
-        void Close()
-        {
-            sess?.Dispose();
-            sess = null;
-        }
-
-        void Loop()
-        {
-            lock (loopLock)  // one loop per match
-            {
-                try
-                {
-                    while (active)
-                    {
-                        object[] inv = null;
-                        try { inv = Read(); }
-                        catch (Exception e) { Log(new Dictionary<string, object> { ["error"] = e.Message }); }
-                        if (inv != null)
-                        {
-                            var module = tracker.Module;
-                            var counts = inv.Select(J.D).FirstOrDefault(m => m != null && (J.Str(J.Get(m, "moduleId")) ?? "").Split(':')[0] == module);
-                            counts = J.GetD(counts, "counts") ?? J.NewD();
-                            var changed = J.NewD();
-                            foreach (var kv in counts)
-                            {
-                                var v = J.Long(kv.Value) ?? 0;
-                                baseline.TryGetValue(kv.Key, out var b);
-                                if (kv.Key != Model.Currency && v != b) changed[kv.Key] = new object[] { b, v };
-                            }
-                            Log(new Dictionary<string, object> { ["changed"] = changed, ["dust"] = J.Get(counts, Model.Currency) });
-                            List<string> fresh;
-                            lock (reported)
-                            {
-                                fresh = changed.Keys.Where(k => (!baseline.TryGetValue(k, out var b) || b == 0) && !reported.Contains(k)).ToList();
-                                reported.UnionWith(fresh);
-                            }
-                            if (fresh.Count > 0)
-                            {
-                                var col = Model.Build(module, J.NewD(), inv);
-                                onFound(col.Sprites.Where(s => fresh.Contains(s.RelicId)).ToList());
-                            }
-                        }
-                        wake.WaitOne(Period * 1000);
-                    }
-                }
-                finally
-                {
-                    Close();
-                }
-            }
-        }
-
-        void Log(Dictionary<string, object> rec)
-        {
-            var line = new Dictionary<string, object> { ["at"] = Store.Now(), ["lastEvent"] = lastEvent };
-            foreach (var kv in rec) line[kv.Key] = kv.Value;
-            try { Store.AppendLine(Store.LivePath, line); } catch (Exception) { }
         }
     }
 }

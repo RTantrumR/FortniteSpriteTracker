@@ -19,8 +19,6 @@ namespace SpriteTracker
 
         readonly Tracker tracker;
         readonly PickupReminder reminder = new PickupReminder();
-        readonly LiveWatch live;
-        readonly List<Sprite> held = new List<Sprite>();  // sprites Epic reports picked up this match that the account didn't have
         readonly OverlayForm form;
         readonly NotifyIcon tray;
         readonly ContextMenuStrip menu;
@@ -54,7 +52,6 @@ namespace SpriteTracker
         public App(Func<string, (Dictionary<string, object>, object[])> reader = null)
         {
             tracker = new Tracker((c, ch, err) => Post(() => Render(c, ch, err)), reader);
-            live = new LiveWatch(tracker, s => Post(() => { held.AddRange(s); ShowAlert(reminder.Pending); }));
             lock (Store.StateLock) hotkey = (J.Str(J.Get(tracker.State, "hotkey")) ?? DefaultKey).ToUpperInvariant();
 
             form = new OverlayForm();
@@ -167,9 +164,8 @@ namespace SpriteTracker
 
         void ShowAlert(int pending)
         {
-            if (held.Count > 0) alert = $"New sprite: {string.Join(", ", held.Select(s => s.Label))}. Extract to keep it";
-            else if (pending > 0) alert = $"Picked up {(pending > 1 ? pending + " sprites" : "a sprite")}: extract to keep it";
-            else alert = null;
+            // No count: a swap in the sprite slot logs exactly like a second pickup.
+            alert = pending > 0 ? "Picked up a sprite: extract to keep it" : null;
             Relayout();
         }
 
@@ -339,12 +335,7 @@ namespace SpriteTracker
         void GameEvent(string ev)  // log-watcher thread
         {
             tracker.OnGameEvent(ev);
-            live.Event(ev);
-            Post(() =>
-            {
-                if (ev == "extracted" || ev == "match_start" || ev == "match_end" || ev == "lobby") held.Clear();
-                ShowAlert(reminder.Event(ev));
-            });
+            Post(() => ShowAlert(reminder.Event(ev)));
         }
 
         void Quit()
