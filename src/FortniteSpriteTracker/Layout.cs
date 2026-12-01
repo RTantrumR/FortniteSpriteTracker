@@ -149,9 +149,8 @@ namespace SpriteTracker
     {
         const int IconPx = 30;
 
-        /// <summary>Top-left strip: count, mastered, dust, last read, panel key; alert and last-match lines.</summary>
-        public static View Strip(string count, string mast, string dust, string sync, Color syncColor, string key, Color keyColor,
-            string alert, string changes)
+        /// <summary>Top-left strip: count, mastered, dust, last read, panel key.</summary>
+        public static View Strip(string count, string mast, string dust, string sync, Color syncColor, string key, Color keyColor)
         {
             var v = new View { Background = Theme.Bg };
             var top = new[]
@@ -169,23 +168,7 @@ namespace SpriteTracker
                 x += l.Width + gap;
             }
             int width = x + padX;  // x already holds the last label's right gap, as in v1
-            int y = rowH + 2 * padY;
-            Label? al = alert == null ? (Label?)null : new Label(alert, Theme.Head, Theme.Bg, 10);
-            Label? ch = changes == null ? (Label?)null : new Label(changes, Theme.Small, Theme.Gold, 10);
-            if (al.HasValue) width = Math.Max(width, al.Value.Width);
-            if (ch.HasValue) width = Math.Max(width, ch.Value.Width);
-            if (al.HasValue)
-            {
-                v.Ops.Add(new FillOp(Theme.Warn, new Rectangle(0, y, width, al.Value.Height)));
-                al.Value.Emit(v, 0, y, width, al.Value.Height);
-                y += al.Value.Height;
-            }
-            if (ch.HasValue)
-            {
-                ch.Value.Emit(v, 0, y, width, ch.Value.Height);
-                y += ch.Value.Height + Theme.Px(5);
-            }
-            v.Size = new Size(width, y);
+            v.Size = new Size(width, rowH + 2 * padY);
             return v;
         }
 

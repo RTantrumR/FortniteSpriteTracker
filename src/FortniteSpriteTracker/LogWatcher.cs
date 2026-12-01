@@ -6,9 +6,9 @@ using System.Threading;
 
 namespace SpriteTracker
 {
-    /// <summary>Follows Fortnite's own log file (written for crash reports) and reports match events.
-    /// Only reads FortniteGame.log; never touches the game. The log says a sprite was picked up / extracted,
-    /// never which one.</summary>
+    /// <summary>Follows Fortnite's own log file (written for crash reports) and reports extractions and returns to
+    /// the lobby, the moments Epic's inventory can change. Only reads FortniteGame.log; never touches the game.
+    /// The log never says which sprite.</summary>
     public sealed class LogWatcher
     {
         public static readonly string DefaultPath = Path.Combine(
@@ -16,11 +16,7 @@ namespace SpriteTracker
 
         static readonly (string Fragment, string Event)[] Markers =
         {
-            ("current=InProgress", "match_start"),
-            ("current=WaitingPostMatch", "match_end"),
             ("UFortGameInstance::ReturnToMainMenu()", "lobby"),
-            ("Removing scene: DynamicUIScene_BusReticle", "bus_exit"),
-            ("Adding scene: UIScene_SpriteExtraction_AcquisitionToast", "pickup"),
             ("Adding scene: UIScene_SpriteExtraction_SuccessfulExtractionBanner", "extracted"),
         };
 

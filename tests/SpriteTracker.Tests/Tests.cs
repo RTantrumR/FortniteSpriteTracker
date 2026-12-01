@@ -122,56 +122,33 @@ static class Tests
 
         Run("classify", () =>
         {
-            Eq("match_start", LogWatcher.Classify("[x]LogFort: MatchState changed previous=WaitingToStart current=InProgress"));
             Eq("lobby", LogWatcher.Classify("LogFort: UFortGameInstance::ReturnToMainMenu() - GfpsInPendingGameState: 0"));
-            Eq("bus_exit", LogWatcher.Classify("LogDynamicUI: Removing scene: DynamicUIScene_BusReticle [FortLocalPlayer_2147482646]"));
-            Eq(null, LogWatcher.Classify("LogDynamicUI: Adding scene: DynamicUIScene_BusReticle [FortLocalPlayer_2147482646]"));
-            Eq("pickup", LogWatcher.Classify("LogDynamicUI: Adding scene: UIScene_SpriteExtraction_AcquisitionToast [P]"));
-            Eq(null, LogWatcher.Classify("LogDynamicUI: Removing scene: UIScene_SpriteExtraction_AcquisitionToast [P]"));
-            Eq(null, LogWatcher.Classify("LogDynamicUI: Warning: Tried to Add an already active Scene: UIScene_SpriteExtraction_AcquisitionToast"));
+            Eq("extracted", LogWatcher.Classify("LogDynamicUI: Adding scene: UIScene_SpriteExtraction_SuccessfulExtractionBanner [P]"));
+            Eq(null, LogWatcher.Classify("LogDynamicUI: Warning: Tried to Remove a Scene that is not active: UIScene_SpriteExtraction_SuccessfulExtractionBanner [P]"));
+            Eq(null, LogWatcher.Classify("LogDynamicUI: Adding scene: UIScene_SpriteExtraction_AcquisitionToast [P]"));  // pickups: Epic has nothing yet
+            Eq(null, LogWatcher.Classify("[x]LogFort: MatchState changed previous=WaitingToStart current=InProgress"));
         });
 
         Run("watcher follows appends and restart", () =>
         {
+            const string Banner = "LogDynamicUI: Adding scene: UIScene_SpriteExtraction_SuccessfulExtractionBanner [P]\n";
+            const string Lobby = "LogFort: UFortGameInstance::ReturnToMainMenu() - GfpsInPendingGameState: 0\n";
             var dir = Path.Combine(Path.GetTempPath(), "fst-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             var p = Path.Combine(dir, "FortniteGame.log");
-            File.WriteAllText(p, "old line current=InProgress\n");  // history before start: ignored
+            File.WriteAllText(p, "old " + Lobby);  // history before start: ignored
             var seen = new List<string>();
             var w = new LogWatcher(ev => { lock (seen) seen.Add(ev); }, p, 50);
             w.Start();
             Thread.Sleep(200);
-            File.AppendAllText(p, "LogFort: MatchState changed previous=InProgress current=WaitingPostMatch\n");
+            File.AppendAllText(p, Banner);
             Thread.Sleep(300);
             File.Delete(p);  // game restart: log replaced by a new, shorter file
-            File.WriteAllText(p, "x current=InProgress\n");
+            File.WriteAllText(p, Lobby);
             Thread.Sleep(400);
             w.Stop();
-            lock (seen) Eq("match_end,match_start", string.Join(",", seen));
+            lock (seen) Eq("extracted,lobby", string.Join(",", seen));
             Directory.Delete(dir, true);
-        });
-
-        Run("reminder", () =>
-        {
-            double t = 0;
-            var r = new PickupReminder(() => t);
-            // 2026-12-01 match: HUD toast on the bus, a 0.1 s toast later on the bus, the equipped sprite at the jump
-            r.Event("match_start");
-            t = 3.7; Eq(0, r.Event("pickup"), "HUD toast at start");
-            t = 51; Eq(0, r.Event("pickup"), "short toast on the bus");
-            t = 61.90; Eq(0, r.Event("pickup"), "equipped sprite, just before the jump");
-            t = 62.0; r.Event("bus_exit");
-            t = 62.5; Eq(0, r.Event("pickup"), "jump toast logged after the reticle");
-            t = 120; Eq(1, r.Event("pickup"));
-            t = 150; Eq(0, r.Event("extracted"));
-            t = 150.7; Eq(0, r.Event("pickup"), "toast right after extraction");
-            t = 158.7; Eq(0, r.Event("pickup"), "extracted sprite put back in the slot (8.7 s after the banner)");
-            t = 300; Eq(1, r.Event("pickup"));
-            Eq(0, r.Event("lobby"));
-            // no bus line at all: counts again once the fallback has passed
-            t = 1000; r.Event("match_start");
-            t = 1100; Eq(0, r.Event("pickup"));
-            t = 1200; Eq(1, r.Event("pickup"));
         });
 
         Run("panel layout fits columns and rows", () =>

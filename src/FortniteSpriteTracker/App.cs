@@ -18,7 +18,6 @@ namespace SpriteTracker
         const string DefaultKey = "T";  // "hotkey" in state.json overrides (a letter, digit or F1-F12)
 
         readonly Tracker tracker;
-        readonly PickupReminder reminder = new PickupReminder();
         readonly OverlayForm form;
         readonly NotifyIcon tray;
         readonly ContextMenuStrip menu;
@@ -34,7 +33,7 @@ namespace SpriteTracker
         bool? topmost;
 
         // strip contents
-        string count = "…", mast = "", dust = "", sync = "", alert, changes;
+        string count = "…", mast = "", dust = "", sync = "";
         Color syncColor = Theme.Dim;
         Point stripPos;  // surface coordinates
         View stripView, panelView;
@@ -95,7 +94,6 @@ namespace SpriteTracker
             tray = new NotifyIcon { Icon = icon, Text = "Fortnite Sprite Tracker", ContextMenuStrip = menu, Visible = true };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenFromTray(); };
 
-            ShowLastChanges();
             Relayout();
 
             watcher = new LogWatcher(GameEvent);
@@ -140,33 +138,13 @@ namespace SpriteTracker
         void Relayout()
         {
             var keyText = rebinding != null ? "press a key (Esc cancels)" : hotkey;
-            stripView = Layouts.Strip(count, mast, dust, sync, syncColor, keyText, rebinding != null ? Theme.Gold : Theme.Missing, alert, changes);
+            stripView = Layouts.Strip(count, mast, dust, sync, syncColor, keyText, rebinding != null ? Theme.Gold : Theme.Missing);
             var area = form.ClientSize;
             stripPos = new Point(Math.Max(0, Math.Min(stripPos.X, area.Width - stripView.Size.Width)),
                 Math.Max(0, Math.Min(stripPos.Y, area.Height - stripView.Size.Height)));
             stripView.Location = stripPos;
             PlacePanel();
             form.SetViews(stripView, panelView);
-        }
-
-        void ShowLastChanges()
-        {
-            lock (Store.StateLock)
-            {
-                var last = J.GetD(tracker.State, "lastChanges");
-                var items = (J.Arr(J.Get(last, "items")) ?? new object[0]).Select(i => J.Str(J.Arr(i)?.ElementAtOrDefault(1))).Where(t => t != null).ToList();
-                if (items.Count == 0) { changes = null; return; }
-                var at = J.Str(last["at"]) ?? "";
-                changes = $"Last match ({(at.Length >= 16 ? at.Substring(11, 5) : at)}): " + string.Join(" · ", items.Take(4))
-                          + (items.Count > 4 ? $" +{items.Count - 4} more" : "");
-            }
-        }
-
-        void ShowAlert(int pending)
-        {
-            // No count: a swap in the sprite slot logs exactly like a second pickup.
-            alert = pending > 0 ? "Picked up a sprite: extract to keep it" : null;
-            Relayout();
         }
 
         void Render(Collection col, List<(string Kind, string Text)> ch, string err)
@@ -179,7 +157,6 @@ namespace SpriteTracker
             }
             if (err != null) { sync = "⚠ " + (err.Length > 70 ? err.Substring(0, 70) : err); syncColor = Theme.Warn; }
             else { sync = $"↻ {DateTime.Now:HH:mm}"; syncColor = Theme.Dim; }
-            if (ch.Count > 0) ShowLastChanges();
             if (panelOpen && col != null) panelView = Layouts.Panel(col);
             Relayout();
         }
@@ -332,11 +309,7 @@ namespace SpriteTracker
         }
 
         // ---------- plumbing ----------
-        void GameEvent(string ev)  // log-watcher thread
-        {
-            tracker.OnGameEvent(ev);
-            Post(() => ShowAlert(reminder.Event(ev)));
-        }
+        void GameEvent(string ev) => tracker.OnGameEvent(ev);  // log-watcher thread
 
         void Quit()
         {
