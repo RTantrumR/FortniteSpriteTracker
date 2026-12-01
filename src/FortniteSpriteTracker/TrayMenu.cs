@@ -47,8 +47,7 @@ namespace SpriteTracker
                 DropShadowEnabled = false,
                 Font = Theme.Text,
                 Padding = new Padding(Theme.Px(1), Theme.Px(4), Theme.Px(1), Theme.Px(4)),
-                MinimumSize = new Size(Theme.Px(210), 0),
-            };
+            };  // sized by its longest item
         }
 
         public static ToolStripLabel Header(string text) =>
