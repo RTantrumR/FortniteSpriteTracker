@@ -2,11 +2,12 @@
 
 A small overlay that shows your Fortnite sprite collection and re-reads it from Epic after every match.
 
-- Strip in the top-left: collected / total, mastered, Sprite Dust, last-match changes.
+- Strip in the top-left: collected / total, mastered, Sprite Dust, last read.
 - **T** while Fortnite is in front (or the tray icon) opens the collection split into Normal / Fortune / Cursed / Gold,
   with what you have (♛ = mastered) and what you are missing.
-- Mid-match, after you pick up a sprite it reminds you to extract it; right after an extraction the count and the
-  "New:" line update (Epic records a sprite only once it is extracted; see `docs/backend.md`).
+- Re-reads a few seconds after each extraction, so a new sprite shows up in the count and the collection mid-match
+  (Epic records a sprite only once it is extracted; see `docs/backend.md`).
+- Never takes the mouse: clicks always go to the game. The panel key and the tray icon are the controls.
 - Reads Epic's servers and Fortnite's own log file only. It never touches the game process or its memory.
 
 ## Use
@@ -15,7 +16,7 @@ A small overlay that shows your Fortnite sprite collection and re-reads it from 
    device key for this tracker on your Epic account (stored encrypted for your Windows user).
 2. Play. The strip stays on top only while Fortnite is the active window (Windowed Fullscreen or Windowed mode).
 3. Tray icon: left click opens the collection; right click has refresh, rebind the key, link or unlink, exit.
-   Drag the strip to move it. Starting the exe again while it runs also opens the collection.
+   Starting the exe again while it runs also opens the collection.
 
 Console: `FortniteSpriteTracker.exe sync` does one read, `FortniteSpriteTracker.exe unlink` removes the device key.
 
