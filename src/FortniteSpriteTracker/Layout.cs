@@ -11,7 +11,7 @@ namespace SpriteTracker
     {
         static Color C(string hex) => ColorTranslator.FromHtml(hex);
         public static readonly Color Bg = C("#14161c"), PanelBg = C("#101217"), Fg = C("#e8e8ea"), Dim = C("#7b808c"),
-            Missing = C("#4a4f5a"), Warn = C("#ff7b72"), Gold = C("#ffcf3a"), MenuHover = C("#262a36"),
+            Missing = C("#4a4f5a"), MissingName = C("#a4a9b4"), Warn = C("#ff7b72"), Gold = C("#ffcf3a"), MenuHover = C("#262a36"),
             HoloBg = C("#cdc3ff"), HoloFg = C("#14161c"), White = Color.White;
 
         /// <summary>Overlay pixels of this colour are see-through and click-through (layered colour key).</summary>
@@ -229,7 +229,8 @@ namespace SpriteTracker
                         Name = new Label(s.Name.ToUpperInvariant() + (s.Hidden ? "  (SECRET)" : ""), Theme.Name, color),
                     })
                     .Concat(items.Where(s => !s.Owned).Select(s => new Row
-                        { S = s, Color = Theme.Missing, Dim = true, Name = new Label(s.Name.ToUpperInvariant(), Theme.Name, Theme.Missing) }))
+                        // missing names stay readable: they are the ones looked up mid-match
+                        { S = s, Color = Theme.Dim, Dim = true, Name = new Label(s.Name.ToUpperInvariant(), Theme.Name, Theme.MissingName) }))
                     .ToList();
                 foreach (var r in rows)
                 {
