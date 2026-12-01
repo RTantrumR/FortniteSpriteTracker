@@ -30,8 +30,9 @@ namespace SpriteTracker
 
         public static readonly Font Text = F("Segoe UI", 10), Bold = F("Segoe UI Semibold", 11), Head = F("Segoe UI Semibold", 10),
             Small = F("Segoe UI", 9), Crown = F("Segoe UI Symbol", 10),
-            // The game draws sprite names in heavy condensed capitals (Burbank); closest stock font:
-            Name = F("Bahnschrift SemiBold Condensed", 12), Num = F("Bahnschrift Condensed", 14, FontStyle.Bold),
+            // The game draws sprite names in heavy condensed capitals (Burbank); closest stock font. Names are what the
+            // owner reads mid-match; book numbers are not shown in a match, so they stay small.
+            Name = F("Bahnschrift Condensed", 14, FontStyle.Bold), Num = F("Bahnschrift Condensed", 11),
             Title = F("Bahnschrift SemiBold Condensed", 16, FontStyle.Bold | FontStyle.Italic);
 
         /// <summary>Pixel sizes are written for 96 DPI; the app is DPI aware, so scale them.</summary>
